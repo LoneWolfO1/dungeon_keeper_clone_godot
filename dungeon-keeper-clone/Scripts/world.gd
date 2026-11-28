@@ -42,10 +42,6 @@ func _ready() -> void:
 
 
 
-func _process(_delta: float) -> void:
-	restart()
-
-
 # ==================== Grid ====================
 
 
@@ -84,14 +80,13 @@ func generate_terrain() -> void:
 
 
 func restart():
-	if (Input.is_action_just_released("restart")):
-		generate_terrain()
-		mark_layer.clear()
-		build_astar()
-		draw_grid()
-		jobs.clear()
-		for imp in get_tree().get_nodes_in_group("creatures"):
-			imp.queue_free()
+	generate_terrain()
+	mark_layer.clear()
+	build_astar()
+	draw_grid()
+	jobs.clear()
+	for imp in get_tree().get_nodes_in_group("creatures"):
+		imp.queue_free()
 
 
 # ==================== Draw ====================

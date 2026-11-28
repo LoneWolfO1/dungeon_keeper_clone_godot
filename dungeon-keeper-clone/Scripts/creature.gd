@@ -45,7 +45,8 @@ func _process(delta: float) -> void:
 						position += direction * speed * delta
 			else:
 				state = State.DIGGING
-				arrived.emit(self) # arrived.emit(self)
+				dig_timer = type.dig_interval
+				arrived.emit(self) 
 		State.DIGGING:
 			dig_timer -= delta
 			if dig_timer <= 0:

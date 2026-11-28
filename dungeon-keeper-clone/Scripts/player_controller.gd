@@ -12,6 +12,9 @@ func _draw() -> void:
 		var size = Vector2(abs(start_selection.x - end_selection.x), abs(start_selection.y - end_selection.y))
 		draw_rect(Rect2(pos, size), Color(1, 0.04, 0, 0.3), true)
 
+func _process(delta: float) -> void:
+	if Input.is_action_just_released("restart"):
+		world.restart()
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
