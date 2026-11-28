@@ -4,3 +4,5 @@ extends Resource
 @export var max_health: int = 10
 @export var min_speed: float = 96.0
 @export var max_speed: float = 120.0
+@export var dig_damage: float = 5
+@export var dig_interval: float = 0.5

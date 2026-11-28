@@ -4,4 +4,7 @@
 
 [resource]
 script = ExtResource("1_e10hu")
+max_health = 30
+min_speed = 120.0
+max_speed = 160.0
 metadata/_custom_type_script = "uid://chybche355fgg"

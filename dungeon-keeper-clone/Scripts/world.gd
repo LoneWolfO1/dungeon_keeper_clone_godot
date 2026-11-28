@@ -79,6 +79,7 @@ func generate_terrain() -> void:
 			else:
 				grid[x][y].type = rock
 				grid[x][y].marked = false
+			grid[x][y].health = grid[x][y].type.max_health
 
 
 
@@ -89,7 +90,7 @@ func restart():
 		build_astar()
 		draw_grid()
 		jobs.clear()
-		for imp in get_tree().get_nodes_in_group("imps"):
+		for imp in get_tree().get_nodes_in_group("creatures"):
 			imp.queue_free()
 
 
@@ -122,7 +123,6 @@ func build_astar() -> void:
 	astar.cell_size = Vector2(16, 16)
 	astar.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_NEVER
 	astar.update()
-	astar.is_dirty()
 	for x in grid.size():
 		for y in grid[x].size():
 			astar.set_point_solid(Vector2i(x, y), not grid[x][y].type.walkable)
@@ -196,12 +196,12 @@ func spawn_creature(pos: Vector2) -> void:
 	if is_inside(cell):
 		var tile = grid[cell.x][cell.y]
 		if tile.type.walkable:
-			var imp = imp_scene.instantiate()
-			imp.position = pos
-			add_child(imp)
-			imp.arrived.connect(on_creature_arrived)
-			imp.add_to_group("imps")
-			give_work(imp)
+			var creature = imp_scene.instantiate()
+			creature.position = pos
+			add_child(creature)
+			creature.hit.connect(on_creature_hit)
+			creature.add_to_group("creatures")
+			give_work(creature)
 
 
 func give_work(creature: Creature):
@@ -209,40 +209,42 @@ func give_work(creature: Creature):
 	var from_cell = conv_to_map(conv_to_local(creature.position))
 	var job = find_job(from_cell)
 	if job == null : return
+	var path = get_best_path(from_cell, job.cell)
+	if path.is_empty() : return 
 	job.add_worker(creature)
 	creature.job = job
-	creature.path_array = get_best_path(from_cell, job.cell)
+	creature.path_array = path
 
 
 func find_job(creature_position: Vector2i ) -> Job:
-	var shortest_path: int = 0
+	var shortest_distance: int = 0
 	var closest_target: Job 
 	for job in jobs.values():
 		if(!job.has_free_slot()):
 			continue
 		var target_creature_distance = creature_position.distance_squared_to(job.cell)
-		if (shortest_path == 0 or target_creature_distance <= shortest_path):
-			shortest_path = target_creature_distance
+		if (closest_target == null or target_creature_distance <= shortest_distance):
+			shortest_distance = target_creature_distance
 			closest_target = job
 	return closest_target
 
-func on_creature_arrived(creature: Creature) -> void:
+
+func on_creature_hit(creature: Creature):
 	var job:Job = creature.job
 	if job == null:
 		return
 	var cell := job.cell
 	var tile = grid[cell.x][cell.y] 
-	tile.marked = false
-	tile.type = dug_floor
-	update_selected_mark(cell.x,cell.y)
-	tile_map.set_cell(cell, 0, Vector2i(0, 0))
-	astar.set_point_solid(cell,false)
-	jobs.erase(cell)
-	release_workers(job)
-
-
-
+	tile.health = tile.health - creature.type.dig_damage 
+	if tile.health <= 0 :
+		tile.type = dug_floor
+		tile.marked = false
+		update_selected_mark(cell.x,cell.y)
+		tile_map.set_cell(cell, 0, Vector2i(0, 0))
+		astar.set_point_solid(cell,false)
+		jobs.erase(cell)
+		release_workers(job)
 
 func give_work_to_all():
-	for imp in get_tree().get_nodes_in_group("imps"):
+	for imp in get_tree().get_nodes_in_group("creatures"):
 		give_work(imp)
