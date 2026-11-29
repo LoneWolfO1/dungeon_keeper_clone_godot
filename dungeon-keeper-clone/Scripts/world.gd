@@ -181,9 +181,9 @@ func get_best_path(inicial_pos: Vector2i,selected_pos: Vector2i) -> PackedVector
 			continue
 		if (best.is_empty() or path.size() <= best.size()):
 			best = path
+	if best.is_empty() : return pts
 	for p in best:
 			pts.append(tile_map.map_to_local(p))
-	if best.is_empty() : return []
 	pts.append(dig_spot(best.back(),selected_pos))
 	return pts 
 

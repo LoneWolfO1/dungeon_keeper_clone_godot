@@ -35,14 +35,16 @@ func is_idle() -> bool:
 func _process(delta: float) -> void:
 	match state:
 		State.WALKING:
-			if (!path_array.is_empty() and indice < path_array.size()):
+			if indice < path_array.size():
 				target = path_array[indice]
-				if position.distance_to(target) < 10:
+				
+				var reach := 10.0
+				if indice == path_array.size() - 1:
+					reach = 1.0
+				position = position.move_toward(target,speed * delta)
+				
+				if position.distance_to(target) < reach: 
 					indice += 1
-				else:
-					var direction = position.direction_to(target)
-					if position.distance_squared_to(target) >= 10.0:
-						position += direction * speed * delta
 			else:
 				state = State.DIGGING
 				dig_timer = type.dig_interval
