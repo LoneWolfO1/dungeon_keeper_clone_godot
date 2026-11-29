@@ -183,8 +183,15 @@ func get_best_path(inicial_pos: Vector2i,selected_pos: Vector2i) -> PackedVector
 			best = path
 	for p in best:
 			pts.append(tile_map.map_to_local(p))
+	if best.is_empty() : return []
+	pts.append(dig_spot(best.back(),selected_pos))
 	return pts 
 
+func dig_spot(last_cell: Vector2i,wall_cell: Vector2i) -> Vector2:
+	var dir : Vector2 = Vector2(wall_cell - last_cell).normalized()
+	var sideways := dir.orthogonal()
+	var center_pos = tile_map.map_to_local(last_cell)
+	return center_pos + dir * 4 + sideways * randf_range(-6, 6)
 
 func spawn_creature(pos: Vector2) -> void:
 	var cell = conv_to_map(pos)
