@@ -30,11 +30,13 @@ func _ready() -> void:
 	dig_timer = type.dig_interval
 
 func is_idle() -> bool:
+	modulate = (Color.BLUE)
 	return state == State.IDLE
 
 func _process(delta: float) -> void:
 	match state:
 		State.WALKING:
+			modulate = (Color.RED)
 			if indice < path_array.size():
 				target = path_array[indice]
 				
@@ -50,6 +52,7 @@ func _process(delta: float) -> void:
 				dig_timer = type.dig_interval
 				arrived.emit(self) 
 		State.DIGGING:
+			modulate = (Color.GREEN)
 			dig_timer -= delta
 			if dig_timer <= 0:
 				hit.emit(self)

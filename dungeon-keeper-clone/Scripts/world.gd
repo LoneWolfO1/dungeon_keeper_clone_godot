@@ -31,6 +31,19 @@ func release_workers(job: Job):
 		give_work(worker)
 	job.workers.clear()
 
+func get_neighbors(cell: Vector2i) -> Array[Vector2i]:
+	return [Vector2i(cell.x-1, cell.y),
+			Vector2i(cell.x+1, cell.y),
+			Vector2i(cell.x, cell.y-1),
+			Vector2i(cell.x, cell.y+1)]
+
+func has_walkable_neighbor(cell: Vector2i) -> bool:
+	var neighbors = get_neighbors(cell)
+	for n in neighbors:
+		if is_inside(n) and grid[n.x][n.y].type.walkable :
+			return true
+	return false 
+
 # ==================== Start ====================
 
 
@@ -166,10 +179,7 @@ func deselect_area(start: Vector2i,end: Vector2i):
 
 
 func get_best_path(inicial_pos: Vector2i,selected_pos: Vector2i) -> PackedVector2Array:
-	var neighbors: Array[Vector2i] = [Vector2i(selected_pos.x-1,selected_pos.y),
-									  Vector2i(selected_pos.x+1,selected_pos.y),
-									  Vector2i(selected_pos.x,selected_pos.y-1),
-									  Vector2i(selected_pos.x,selected_pos.y+1)]
+	var neighbors: = get_neighbors(selected_pos)
 	var path
 	var best: Array = []
 	var pts := PackedVector2Array()
@@ -191,7 +201,7 @@ func dig_spot(last_cell: Vector2i,wall_cell: Vector2i) -> Vector2:
 	var dir : Vector2 = Vector2(wall_cell - last_cell).normalized()
 	var sideways := dir.orthogonal()
 	var center_pos = tile_map.map_to_local(last_cell)
-	return center_pos + dir * 4 + sideways * randf_range(-6, 6)
+	return center_pos + dir * 10 + sideways * randf_range(-20, 20)
 
 func spawn_creature(pos: Vector2) -> void:
 	var cell = conv_to_map(pos)
@@ -207,12 +217,18 @@ func spawn_creature(pos: Vector2) -> void:
 
 
 func give_work(creature: Creature):
-	if not creature.is_idle() : return
+	if not creature.is_idle() : 
+		print("ocupado")
+		return
 	var from_cell = conv_to_map(conv_to_local(creature.position))
 	var job = find_job(from_cell)
-	if job == null : return
+	if job == null : 
+		print("no job")
+		return
 	var path = get_best_path(from_cell, job.cell)
-	if path.is_empty() : return 
+	if path.is_empty() : 
+		print("path is empty") 
+		return 
 	job.add_worker(creature)
 	creature.job = job
 	creature.path_array = path
@@ -241,6 +257,7 @@ func on_creature_hit(creature: Creature):
 	if tile.health <= 0 :
 		tile.type = dug_floor
 		tile.marked = false
+		give_work_to_all()
 		update_selected_mark(cell.x,cell.y)
 		tile_map.set_cell(cell, 0, Vector2i(0, 0))
 		astar.set_point_solid(cell,false)
