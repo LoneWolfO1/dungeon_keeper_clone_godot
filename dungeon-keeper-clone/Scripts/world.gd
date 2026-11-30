@@ -201,7 +201,7 @@ func dig_spot(last_cell: Vector2i,wall_cell: Vector2i) -> Vector2:
 	var dir : Vector2 = Vector2(wall_cell - last_cell).normalized()
 	var sideways := dir.orthogonal()
 	var center_pos = tile_map.map_to_local(last_cell)
-	return center_pos + dir * 10 + sideways * randf_range(-20, 20)
+	return center_pos + dir * 4 + sideways * randf_range(-6, 6)
 
 func spawn_creature(pos: Vector2) -> void:
 	var cell = conv_to_map(pos)
@@ -218,7 +218,6 @@ func spawn_creature(pos: Vector2) -> void:
 
 func give_work(creature: Creature):
 	if not creature.is_idle() : 
-		print("ocupado")
 		return
 	var from_cell = conv_to_map(conv_to_local(creature.position))
 	var job = find_job(from_cell)
@@ -238,7 +237,9 @@ func find_job(creature_position: Vector2i ) -> Job:
 	var shortest_distance: int = 0
 	var closest_target: Job 
 	for job in jobs.values():
-		if(!job.has_free_slot()):
+		if !job.has_free_slot():
+			continue
+		if !has_walkable_neighbor(job.cell):
 			continue
 		var target_creature_distance = creature_position.distance_squared_to(job.cell)
 		if (closest_target == null or target_creature_distance <= shortest_distance):
@@ -257,12 +258,12 @@ func on_creature_hit(creature: Creature):
 	if tile.health <= 0 :
 		tile.type = dug_floor
 		tile.marked = false
-		give_work_to_all()
 		update_selected_mark(cell.x,cell.y)
 		tile_map.set_cell(cell, 0, Vector2i(0, 0))
 		astar.set_point_solid(cell,false)
 		jobs.erase(cell)
 		release_workers(job)
+		give_work_to_all()
 
 func give_work_to_all():
 	for imp in get_tree().get_nodes_in_group("creatures"):

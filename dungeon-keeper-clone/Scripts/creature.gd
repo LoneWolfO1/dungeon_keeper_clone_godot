@@ -11,6 +11,10 @@ var  health: int
 var  speed: float
 var  dig_timer: float 
 
+const SEPARATION_RADIUS : float = 10.0 
+const PUSH_SPEED := 30.0
+
+
 @export var type: CreatureType
 @export var path_array: PackedVector2Array:
 			set(value):
@@ -30,11 +34,27 @@ func _ready() -> void:
 	dig_timer = type.dig_interval
 
 func is_idle() -> bool:
-	modulate = (Color.BLUE)
 	return state == State.IDLE
 
+func get_separation() -> Vector2:
+	var others := get_tree().get_nodes_in_group("creatures")
+	var push:= Vector2.ZERO
+	for other in others:
+		if other == self : continue
+		var distance := position.distance_to(other.position)
+		if distance < SEPARATION_RADIUS :
+			var dir: Vector2 = other.position.direction_to(position)
+			if distance == 0: 
+				dir = (Vector2.RIGHT.rotated(randf() * TAU))
+			push += dir * ((SEPARATION_RADIUS - distance) / SEPARATION_RADIUS)
+	return push
+
+
 func _process(delta: float) -> void:
+	position += get_separation() * PUSH_SPEED * delta
 	match state:
+		State.IDLE:
+			modulate = (Color.BLUE)
 		State.WALKING:
 			modulate = (Color.RED)
 			if indice < path_array.size():
