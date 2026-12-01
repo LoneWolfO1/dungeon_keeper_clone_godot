@@ -8,7 +8,7 @@ var astar := AStarGrid2D.new()
 var noise := FastNoiseLite.new()
 var jobs: Dictionary = {}
 
-@export var imp_scene: PackedScene
+
 @export var rock: TileType
 @export var dug_floor: TileType
 
@@ -203,13 +203,14 @@ func dig_spot(last_cell: Vector2i,wall_cell: Vector2i) -> Vector2:
 	var center_pos = tile_map.map_to_local(last_cell)
 	return center_pos + dir * 4 + sideways * randf_range(-6, 6)
 
-func spawn_creature(pos: Vector2) -> void:
+func spawn_creature(pos: Vector2,creature_scene: PackedScene,owner_id: int) -> void:
 	var cell = conv_to_map(pos)
 	if is_inside(cell):
 		var tile = grid[cell.x][cell.y]
 		if tile.type.walkable:
-			var creature = imp_scene.instantiate()
+			var creature = creature_scene.instantiate()
 			creature.position = pos
+			creature.owner_id = owner_id
 			add_child(creature)
 			creature.hit.connect(on_creature_hit)
 			creature.add_to_group("creatures")
@@ -217,7 +218,7 @@ func spawn_creature(pos: Vector2) -> void:
 
 
 func give_work(creature: Creature):
-	if not creature.is_idle() : 
+	if not creature.is_idle() or !creature.type.can_dig: 
 		return
 	var from_cell = conv_to_map(conv_to_local(creature.position))
 	var job = find_job(from_cell)

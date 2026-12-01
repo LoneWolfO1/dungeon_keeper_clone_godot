@@ -10,6 +10,7 @@ enum State{IDLE,WALKING,DIGGING}
 var  health: int
 var  speed: float
 var  dig_timer: float 
+var  owner_id: int = 0
 
 const SEPARATION_RADIUS : float = 10.0 
 const PUSH_SPEED := 30.0
@@ -54,9 +55,9 @@ func _physics_process(delta: float) -> void:
 	velocity = get_separation() * PUSH_SPEED
 	match state:
 		State.IDLE:
-			modulate = (Color.BLUE)
+			pass#modulate = (Color.BLUE)
 		State.WALKING:
-			modulate = (Color.RED)
+			#modulate = (Color.RED)
 			if indice < path_array.size():
 				target = path_array[indice]
 				
@@ -72,7 +73,7 @@ func _physics_process(delta: float) -> void:
 				dig_timer = type.dig_interval
 				arrived.emit(self) 
 		State.DIGGING:
-			modulate = (Color.GREEN)
+			#modulate = (Color.GREEN)
 			dig_timer -= delta
 			if dig_timer <= 0:
 				hit.emit(self)

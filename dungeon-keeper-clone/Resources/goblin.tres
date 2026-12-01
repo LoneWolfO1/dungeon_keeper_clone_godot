@@ -1,0 +1,8 @@
+[gd_resource type="Resource" script_class="CreatureType" format=3 uid="uid://bqjdrhnnqlmvf"]
+
+[ext_resource type="Script" uid="uid://chybche355fgg" path="res://Scripts/creature_type.gd" id="1_0ywky"]
+
+[resource]
+script = ExtResource("1_0ywky")
+can_dig = true
+metadata/_custom_type_script = "uid://chybche355fgg"

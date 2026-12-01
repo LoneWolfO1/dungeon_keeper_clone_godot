@@ -1,0 +1,27 @@
+[gd_scene format=3 uid="uid://7dle2hsc0jpm"]
+
+[ext_resource type="Script" uid="uid://c5w2s15ap7tot" path="res://Scripts/creature.gd" id="1_7w5cp"]
+[ext_resource type="Resource" uid="uid://bqjdrhnnqlmvf" path="res://Resources/goblin.tres" id="2_7w5cp"]
+[ext_resource type="Texture2D" uid="uid://b54qo6fv7msy1" path="res://Textures/atlas.png" id="3_gbw3e"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_43hye"]
+atlas = ExtResource("3_gbw3e")
+region = Rect2(96, 32, 32, 32)
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_o2tqi"]
+radius = 6.0827627
+
+[node name="Goblin" type="CharacterBody2D" unique_id=400982417]
+collision_layer = 2
+motion_mode = 1
+script = ExtResource("1_7w5cp")
+type = ExtResource("2_7w5cp")
+
+[node name="Sprite2D" type="Sprite2D" parent="." unique_id=385240627]
+texture_filter = 1
+scale = Vector2(0.5, 0.5)
+texture = SubResource("AtlasTexture_43hye")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=2145760579]
+position = Vector2(0, 1)
+shape = SubResource("CircleShape2D_o2tqi")

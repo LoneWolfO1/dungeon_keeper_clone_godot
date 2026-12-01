@@ -1,6 +1,12 @@
 [gd_scene format=3 uid="uid://c00nqsi0y0i8p"]
 
 [ext_resource type="Script" uid="uid://csxngyfiqyjdp" path="res://Scripts/player_controller.gd" id="1_rd8vp"]
+[ext_resource type="PackedScene" uid="uid://cwn16cgaxcnyx" path="res://Scenes/imp.tscn" id="2_dl1v4"]
+[ext_resource type="PackedScene" uid="uid://dt0y4lif6hmcr" path="res://Scenes/knight.tscn" id="3_bnokr"]
+[ext_resource type="PackedScene" uid="uid://7dle2hsc0jpm" path="res://Scenes/goblin.tscn" id="4_bnokr"]
 
 [node name="PlayerController" type="Node2D" unique_id=2056739056]
 script = ExtResource("1_rd8vp")
+imp_scene = ExtResource("2_dl1v4")
+knight_scene = ExtResource("3_bnokr")
+goblin_scene = ExtResource("4_bnokr")

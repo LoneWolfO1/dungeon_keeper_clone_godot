@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" uid="uid://d0xd2egjyrxgn" path="res://Scripts/world.gd" id="1_5a7ea"]
 [ext_resource type="Resource" uid="uid://c54lgxcqxdpcg" path="res://Resources/rock.tres" id="2_8j60k"]
+[ext_resource type="PackedScene" uid="uid://dt0y4lif6hmcr" path="res://Scenes/knight.tscn" id="3_5ukr8"]
 [ext_resource type="Resource" uid="uid://csp6aa4brrmkp" path="res://Resources/dug_floor.tres" id="3_fo5ed"]
 [ext_resource type="PackedScene" uid="uid://cwn16cgaxcnyx" path="res://Scenes/imp.tscn" id="4_5ukr8"]
 [ext_resource type="Texture2D" uid="uid://b54qo6fv7msy1" path="res://Textures/atlas.png" id="4_8j60k"]
@@ -36,6 +37,7 @@ sources/0 = SubResource("TileSetAtlasSource_5ukr8")
 [node name="World" type="Node2D" unique_id=1621467651]
 script = ExtResource("1_5a7ea")
 imp_scene = ExtResource("4_5ukr8")
+knight_scene = ExtResource("3_5ukr8")
 rock = ExtResource("2_8j60k")
 dug_floor = ExtResource("3_fo5ed")
 

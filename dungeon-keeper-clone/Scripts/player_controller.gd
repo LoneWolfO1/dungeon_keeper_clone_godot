@@ -2,9 +2,19 @@
 extends Node2D
 
 @export var world: Node2D
+@export var imp_scene: PackedScene
+@export var knight_scene: PackedScene
+@export var goblin_scene: PackedScene
+@export var owner_id: int = 0
+
+var selected_scene: PackedScene 
 var start_selection: Vector2
 var end_selection: Vector2
 var pressed: bool = false
+
+func _ready() -> void:
+	selected_scene = imp_scene
+
 
 func _draw() -> void:
 	if pressed:
@@ -12,14 +22,24 @@ func _draw() -> void:
 		var size = Vector2(abs(start_selection.x - end_selection.x), abs(start_selection.y - end_selection.y))
 		draw_rect(Rect2(pos, size), Color(1, 0.04, 0, 0.3), true)
 
-func _process(delta: float) -> void:
+func _process(_delta: float) -> void:
 	if Input.is_action_just_released("restart"):
 		world.restart()
 
 func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode == KEY_1:
+			selected_scene = imp_scene
+		elif event.keycode == KEY_2:
+			selected_scene = goblin_scene
+		elif event.keycode == KEY_3:
+			selected_scene = knight_scene
 	if event is InputEventMouseButton:
 		if event.button_index == MOUSE_BUTTON_RIGHT and event.pressed:
-			world.spawn_creature(get_global_mouse_position())
+			if event.shift_pressed:
+				world.spawn_creature(get_global_mouse_position(),selected_scene,1)
+			else:
+				world.spawn_creature(get_global_mouse_position(), selected_scene, owner_id)
 		if event.button_index == MOUSE_BUTTON_LEFT:
 			if event.pressed:
 				start_selection = get_global_mouse_position()
