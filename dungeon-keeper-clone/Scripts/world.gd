@@ -129,7 +129,7 @@ func update_selected_mark(x: int, y :int):
 func build_astar() -> void:
 	astar.region = Rect2i(0, 0, grid.size(), grid.size())
 	astar.cell_size = Vector2(16, 16)
-	astar.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_NEVER
+	astar.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
 	astar.update()
 	for x in grid.size():
 		for y in grid[x].size():
@@ -222,11 +222,9 @@ func give_work(creature: Creature):
 	var from_cell = conv_to_map(conv_to_local(creature.position))
 	var job = find_job(from_cell)
 	if job == null : 
-		print("no job")
 		return
 	var path = get_best_path(from_cell, job.cell)
 	if path.is_empty() : 
-		print("path is empty") 
 		return 
 	job.add_worker(creature)
 	creature.job = job

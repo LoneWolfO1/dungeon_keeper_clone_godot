@@ -1,5 +1,5 @@
 class_name Creature
-extends Node2D
+extends CharacterBody2D
 signal arrived(creature)
 signal hit(creature)  
 
@@ -50,8 +50,8 @@ func get_separation() -> Vector2:
 	return push
 
 
-func _process(delta: float) -> void:
-	position += get_separation() * PUSH_SPEED * delta
+func _physics_process(delta: float) -> void:
+	velocity = get_separation() * PUSH_SPEED
 	match state:
 		State.IDLE:
 			modulate = (Color.BLUE)
@@ -62,8 +62,8 @@ func _process(delta: float) -> void:
 				
 				var reach := 10.0
 				if indice == path_array.size() - 1:
-					reach = 1.0
-				position = position.move_toward(target,speed * delta)
+					reach = 3.0
+				velocity += position.direction_to(target) * min(speed, position.distance_to(target)/delta)
 				
 				if position.distance_to(target) < reach: 
 					indice += 1
@@ -77,3 +77,4 @@ func _process(delta: float) -> void:
 			if dig_timer <= 0:
 				hit.emit(self)
 				dig_timer = type.dig_interval
+	move_and_slide()
