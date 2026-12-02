@@ -16,7 +16,7 @@ var facing: Vector2 = Vector2.RIGHT
 const SEPARATION_RADIUS : float = 10.0 
 const PUSH_SPEED := 30.0
 
-
+@export var debug_draw: bool = true
 @export var type: CreatureType
 @export var path_array: PackedVector2Array:
 			set(value):
@@ -29,6 +29,8 @@ const PUSH_SPEED := 30.0
 					state = State.WALKING
 
 var state: State = State.IDLE
+
+
 
 func _ready() -> void:
 	speed = randf_range(type.min_speed, type.max_speed)
@@ -68,12 +70,27 @@ func find_enemy() -> Creature:
 				closest_target = other
 	return closest_target
 
+func _draw() -> void:
+	if not debug_draw:
+		return
+	# awareness circle
+	draw_arc(Vector2.ZERO, type.awareness_radius, 0, TAU, 32, Color(1, 1, 1, 0.6), 1.0)
+	# vision cone
+	var half := deg_to_rad(type.vision_angle) / 2.0
+	var r := type.vision_radius
+	var c := Color(1, 1, 0, 0.6)
+	draw_line(Vector2.ZERO, facing.rotated(-half) * r, c, 1.0)
+	draw_line(Vector2.ZERO, facing.rotated(half) * r, c, 1.0)
+	draw_arc(Vector2.ZERO, r, facing.angle() - half, facing.angle() + half, 24, c, 1.0)
+	# facing direction
+	draw_line(Vector2.ZERO, facing * 12, Color.CYAN, 2.0)
+
 func _physics_process(delta: float) -> void:
 	velocity = get_separation() * PUSH_SPEED
 	
 	var enemy := find_enemy()
 	if enemy != null:
-		modulate = Color.YELLOW
+		modulate = Color.RED
 	else:
 		modulate = Color.WHITE
 	
@@ -103,3 +120,4 @@ func _physics_process(delta: float) -> void:
 				hit.emit(self)
 				dig_timer = type.dig_interval
 	move_and_slide()
+	queue_redraw()
