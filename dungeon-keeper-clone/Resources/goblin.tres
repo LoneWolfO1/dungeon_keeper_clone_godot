@@ -4,5 +4,4 @@
 
 [resource]
 script = ExtResource("1_0ywky")
-can_dig = true
 metadata/_custom_type_script = "uid://chybche355fgg"

@@ -4,5 +4,6 @@
 
 [resource]
 script = ExtResource("1_nvs70")
+can_fight = false
 can_dig = true
 metadata/_custom_type_script = "uid://chybche355fgg"

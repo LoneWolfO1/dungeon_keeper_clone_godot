@@ -8,7 +8,9 @@ extends Resource
 @export var max_speed: float = 120.0
 @export var dig_damage: float = 5
 @export var dig_interval: float = 0.5
-@export var vision_radius: float 
 @export var attack_range: float
-@export var attack_damage:float
-@export var attack_interval:float
+@export var attack_damage: float
+@export var attack_interval: float
+@export var awareness_radius: float = 64.0
+@export var vision_angle: float = 160.0
+@export var vision_radius: float = 90.0

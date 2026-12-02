@@ -11,6 +11,7 @@ var  health: int
 var  speed: float
 var  dig_timer: float 
 var  owner_id: int = 0
+var facing: Vector2 = Vector2.RIGHT   
 
 const SEPARATION_RADIUS : float = 10.0 
 const PUSH_SPEED := 30.0
@@ -50,9 +51,32 @@ func get_separation() -> Vector2:
 			push += dir * ((SEPARATION_RADIUS - distance) / SEPARATION_RADIUS)
 	return push
 
+func find_enemy() -> Creature:
+	var shortest_distance: float = 0
+	var closest_target: Creature 
+	for other in get_tree().get_nodes_in_group("creatures"):
+		if (other.owner_id == self.owner_id or other == self ):
+			continue
+		var distance := position.distance_to(other.position)
+		var in_circle := distance < type.awareness_radius
+		var dir_to_other := position.direction_to(other.position)
+		var angle := absf(facing.angle_to(dir_to_other))
+		var in_cone := distance <= type.vision_radius and angle <= deg_to_rad(type.vision_angle) / 2.0
+		if in_circle or in_cone:
+			if (closest_target == null or distance <= shortest_distance):
+				shortest_distance = distance
+				closest_target = other
+	return closest_target
 
 func _physics_process(delta: float) -> void:
 	velocity = get_separation() * PUSH_SPEED
+	
+	var enemy := find_enemy()
+	if enemy != null:
+		modulate = Color.YELLOW
+	else:
+		modulate = Color.WHITE
+	
 	match state:
 		State.IDLE:
 			pass#modulate = (Color.BLUE)
@@ -65,7 +89,7 @@ func _physics_process(delta: float) -> void:
 				if indice == path_array.size() - 1:
 					reach = 3.0
 				velocity += position.direction_to(target) * min(speed, position.distance_to(target)/delta)
-				
+				facing = position.direction_to(target)
 				if position.distance_to(target) < reach: 
 					indice += 1
 			else:
