@@ -1,3 +1,4 @@
+class_name World
 extends Node2D
 
 # ==================== Variables ====================
@@ -136,7 +137,6 @@ func build_astar() -> void:
 			astar.set_point_solid(Vector2i(x, y), not grid[x][y].type.walkable)
 
 
-
 # ==================== Select ====================
 
 func cell_select(cell: Vector2i) -> void:
@@ -197,6 +197,21 @@ func get_best_path(inicial_pos: Vector2i,selected_pos: Vector2i) -> PackedVector
 	pts.append(dig_spot(best.back(),selected_pos))
 	return pts 
 
+func find_path_to_point(from: Vector2, to: Vector2) -> PackedVector2Array:
+	var pts := PackedVector2Array()
+	var from_cell: Vector2i= conv_to_map(from)
+	var to_cell:Vector2i = conv_to_map(to)
+	if is_inside(from_cell) and is_inside(to_cell) and grid[to_cell.x][to_cell.y].type.walkable:
+		var path:= astar.get_id_path(from_cell,to_cell)
+		if (path.is_empty()):
+			return pts
+		for p in path:
+			pts.append(tile_map.map_to_local(p))
+		pts.push_back(to)
+		return pts
+	else: return pts
+
+
 func dig_spot(last_cell: Vector2i,wall_cell: Vector2i) -> Vector2:
 	var dir : Vector2 = Vector2(wall_cell - last_cell).normalized()
 	var sideways := dir.orthogonal()
@@ -211,6 +226,7 @@ func spawn_creature(pos: Vector2,creature_scene: PackedScene,owner_id: int) -> v
 			var creature = creature_scene.instantiate()
 			creature.position = pos
 			creature.owner_id = owner_id
+			creature.world = self
 			add_child(creature)
 			creature.hit.connect(on_creature_hit)
 			creature.add_to_group("creatures")

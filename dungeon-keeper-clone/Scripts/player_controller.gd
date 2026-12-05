@@ -40,6 +40,12 @@ func _unhandled_input(event: InputEvent) -> void:
 				world.spawn_creature(get_global_mouse_position(),selected_scene,1)
 			else:
 				world.spawn_creature(get_global_mouse_position(), selected_scene, owner_id)
+		if event.button_index == MOUSE_BUTTON_MIDDLE:
+			if event.pressed:
+				for creature in get_tree().get_nodes_in_group("creatures"):
+					if creature.owner_id != owner_id or not creature.type.can_fight:
+						continue
+					creature.path_array = world.find_path_to_point(creature.position,get_global_mouse_position())
 		if event.button_index == MOUSE_BUTTON_LEFT:
 			if event.pressed:
 				start_selection = get_global_mouse_position()

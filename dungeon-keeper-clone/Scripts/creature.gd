@@ -1,5 +1,6 @@
 class_name Creature
 extends CharacterBody2D
+
 signal arrived(creature)
 signal hit(creature)  
 
@@ -15,9 +16,12 @@ var  dig_timer: float
 var  attack_timer: float
 var  owner_id: int = 0
 var  facing: Vector2 = Vector2.RIGHT.rotated(randf() * TAU)
+var  world: World 
+var knockback: Vector2
 
 const SEPARATION_RADIUS : float = 10.0 
 const PUSH_SPEED := 30.0
+const KNOCKBACK_DECAY := 600.0
 
 @export var debug_draw: bool = true
 @export var type: CreatureType
@@ -79,8 +83,9 @@ func die() -> void:
 		job.remove_worker(self)
 	queue_free()
 
-func take_damage(amount: float):
+func take_damage(amount: float, push: Vector2):
 	health -= amount
+	knockback += push
 	if health <= 0:
 		die()
 
@@ -99,6 +104,8 @@ func _draw() -> void:
 
 func _physics_process(delta: float) -> void:
 	velocity = get_separation() * PUSH_SPEED
+	velocity += knockback
+	knockback = knockback.move_toward(Vector2.ZERO, KNOCKBACK_DECAY * delta)
 	
 	if type.can_fight and (state == State.IDLE or state == State.WALKING):
 		var seen := find_enemy()
@@ -123,7 +130,10 @@ func _physics_process(delta: float) -> void:
 				if position.distance_to(target) < reach: 
 					indice += 1
 			else:
-				state = State.DIGGING
+				if job != null:
+					state = State.DIGGING
+				else : 
+					state = State.IDLE
 				dig_timer = type.dig_interval
 				arrived.emit(self) 
 		State.DIGGING:
@@ -133,7 +143,6 @@ func _physics_process(delta: float) -> void:
 				hit.emit(self)
 				dig_timer = type.dig_interval
 		State.CHASE:
-			
 			if not is_instance_valid(enemy):
 				enemy = null
 				state = State.IDLE
@@ -157,6 +166,7 @@ func _physics_process(delta: float) -> void:
 				if attack_timer <= 0:
 					modulate = Color.RED
 					attack_timer = type.attack_interval
-					take_damage(enemy.type.attack_damage)
+					var push := position.direction_to(enemy.position) * type.knockback_strength
+					enemy.take_damage(type.attack_damage,push)
 	move_and_slide()
 	queue_redraw()

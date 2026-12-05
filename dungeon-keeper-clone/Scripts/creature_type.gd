@@ -14,3 +14,4 @@ extends Resource
 @export var awareness_radius: float = 25.0
 @export var vision_angle: float = 15.0
 @export var vision_radius: float = 120.0
+@export var knockback_strength: float = 150.0
