@@ -18,6 +18,9 @@ var  owner_id: int = 0
 var  facing: Vector2 = Vector2.RIGHT.rotated(randf() * TAU)
 var  world: World 
 var knockback: Vector2
+var look_timer: float
+
+
 
 const SEPARATION_RADIUS : float = 10.0 
 const PUSH_SPEED := 30.0
@@ -44,6 +47,7 @@ func _ready() -> void:
 	health = type.max_health
 	dig_timer = type.dig_interval
 	attack_timer = type.attack_interval
+	look_timer = type.look_interval
 
 func is_idle() -> bool:
 	return state == State.IDLE
@@ -117,8 +121,11 @@ func _physics_process(delta: float) -> void:
 	match state:
 		State.IDLE:
 			modulate = Color.WHITE
+			look_timer -= delta 
+			if look_timer <= 0:
+				facing = facing.rotated(deg_to_rad(randf_range(-180, 180)))
+				look_timer = randf_range(type.look_interval * 0.5, type.look_interval * 1.5)
 		State.WALKING:
-			#modulate = (Color.RED)
 			if indice < path_array.size():
 				target = path_array[indice]
 				
