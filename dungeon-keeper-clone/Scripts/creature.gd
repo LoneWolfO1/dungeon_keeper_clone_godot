@@ -19,7 +19,7 @@ var  facing: Vector2 = Vector2.RIGHT.rotated(randf() * TAU)
 var  world: World 
 var knockback: Vector2
 var look_timer: float
-
+var tween
 
 
 const SEPARATION_RADIUS : float = 10.0 
@@ -90,6 +90,11 @@ func die() -> void:
 func take_damage(amount: float, push: Vector2):
 	health -= amount
 	knockback += push
+	if tween : 
+		tween.kill()
+	tween = create_tween()
+	tween.tween_property(self, "modulate", Color.RED, 0.1)
+	tween.tween_property(self, "modulate", Color.WHITE, 0.1)
 	if health <= 0:
 		die()
 
@@ -120,7 +125,6 @@ func _physics_process(delta: float) -> void:
 	
 	match state:
 		State.IDLE:
-			modulate = Color.WHITE
 			look_timer -= delta 
 			if look_timer <= 0:
 				facing = facing.rotated(deg_to_rad(randf_range(-180, 180)))
@@ -169,9 +173,7 @@ func _physics_process(delta: float) -> void:
 					state = State.CHASE
 				facing = position.direction_to(enemy.position)
 				attack_timer -= delta
-				modulate = Color.WHITE
 				if attack_timer <= 0:
-					modulate = Color.RED
 					attack_timer = type.attack_interval
 					var push := position.direction_to(enemy.position) * type.knockback_strength
 					enemy.take_damage(type.attack_damage,push)

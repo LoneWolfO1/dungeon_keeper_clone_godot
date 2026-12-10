@@ -61,3 +61,15 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and pressed:
 		end_selection = get_global_mouse_position()
 		queue_redraw()
+
+
+func _on_imp_button_pressed() -> void:
+	selected_scene = imp_scene
+
+
+func _on_goblin_button_pressed() -> void:
+	selected_scene = goblin_scene
+
+
+func _on_knight_button_pressed() -> void:
+	selected_scene = knight_scene

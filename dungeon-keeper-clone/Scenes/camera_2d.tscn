@@ -4,3 +4,5 @@
 
 [node name="Camera2D" type="Camera2D" unique_id=1015766216]
 script = ExtResource("1_omgnx")
+
+[node name="CanvasLayer" type="CanvasLayer" parent="." unique_id=1429018876]
