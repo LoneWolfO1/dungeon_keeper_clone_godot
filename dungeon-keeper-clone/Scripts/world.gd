@@ -84,13 +84,18 @@ func generate_terrain() -> void:
 	for x in grid.size():
 		for y in grid[x].size():
 			var value = noise.get_noise_2d(x, y)
-			if (value >= 0):
+			print(value)
+			if (value >= 0.05):
 				grid[x][y].type = dug_floor
 				grid[x][y].marked = false
-			else:
+			elif (value <0):
 				grid[x][y].type = rock
 				grid[x][y].marked = false
+			else:
+				grid[x][y].type = gold
+				grid[x][y].marked = false
 			grid[x][y].health = grid[x][y].type.max_health
+
 
 
 
