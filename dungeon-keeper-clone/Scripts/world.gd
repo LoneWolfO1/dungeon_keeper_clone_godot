@@ -12,6 +12,7 @@ var jobs: Dictionary = {}
 
 @export var rock: TileType
 @export var dug_floor: TileType
+@export var gold: TileType
 
 @onready var tile_map: TileMapLayer = $TileMapLayer
 @onready var mark_layer: TileMapLayer = $MarkLayer
@@ -271,6 +272,8 @@ func on_creature_hit(creature: Creature):
 	var tile = grid[cell.x][cell.y] 
 	tile.health = tile.health - creature.type.dig_damage 
 	if tile.health <= 0 :
+		if tile.type == gold:
+			GameState.add_gold(creature.owner_id,10)
 		tile.type = dug_floor
 		tile.marked = false
 		update_selected_mark(cell.x,cell.y)

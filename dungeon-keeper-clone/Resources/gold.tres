@@ -1,0 +1,8 @@
+[gd_resource type="Resource" script_class="TileType" format=3 uid="uid://cwkousy4f5e1l"]
+
+[ext_resource type="Script" uid="uid://b6ey4w36rkbit" path="res://Scripts/tile_type.gd" id="1_204is"]
+
+[resource]
+script = ExtResource("1_204is")
+diggable = true
+metadata/_custom_type_script = "uid://b6ey4w36rkbit"
