@@ -1,255 +1,260 @@
 # Handoff: Dungeon Keeper clone (Godot / GDScript)
 
-Written 2026-12-03 (evening session). **Code state sources:** GitHub is still at `9dc18c2` (vision + debug draw + red tint). **This session's combat work is NOT pushed.** The state below comes from the `creature.gd` / `creature_type.gd` José pasted in chat (last paste 22:31), plus the fixes he made after that and reported as working, but never pasted. Those are marked *(unconfirmed)*. He said "okay its working" after the last fix.
+Written 2026-12-13. **Code state source:** GitHub `LoneWolfO1/dungeon_keeper_clone_godot` at `840ca98` ("teste", pushed 2026-12-13 19:37), all scripts and scenes read directly. Everything below matches the repo unless marked otherwise.
 
 ## Goal
 
-José is building a top-down Dungeon Keeper clone in Godot 4.7: a 100x100 grid of `Tile` objects, and creatures that pathfind with AStarGrid2D, dig marked walls, collide with walls, softly push each other apart, and now see, chase, attack and kill enemies.
+José is building a top-down Dungeon Keeper clone in Godot 4.7: a 100x100 grid of `Tile` objects; creatures that pathfind with AStarGrid2D, dig marked walls, collide with walls, push each other apart, see/chase/attack/kill enemies; a HUD with a spawn menu and a gold counter.
 
-Long-term vision:
-- Dozens of autonomous creatures per side, with states (eat, sleep, train, dig, idle, fight, wander allied territory).
-- The player can pick up minions and move them, and select creatures and send them somewhere (player commands, new this session).
-- Free, fluid movement with collisions between characters and the map.
-- Later: an AI "good" faction (knights, humans) against the player's "evil" faction (imps, goblins, monsters). Later still, multiplayer where two players can share a faction.
-- Three separate concepts: **owner** (holds cells/rooms/creatures), **faction** (which unit and room types), **controller** (where orders come from: mouse, AI, network).
+**New direction (2026-12-09):** the clone is a **learning vehicle for Godot**, not an exact copy. He wants to move faster and cover as many Godot systems as possible, to reuse later in an original game of his own. So each new feature should teach a **different Godot system**; skip pure polish that only adds math in the same place (he dropped smooth turning for this reason).
+
+Long-term vision (unchanged): dozens of autonomous creatures per side with states (eat, sleep, train, dig, idle, fight, wander); pick up and drop minions; select creatures and send them places; an AI "good" faction (knights, humans) against the player's "evil" faction (imps, goblins); later multiplayer. Three concepts: **owner** (holds cells/rooms/creatures), **faction** (unit and room types), **controller** (mouse, AI, network).
 
 **Restructuring roadmap: ALL 5 STEPS DONE** (1 input separated from world, 2 base creature + type resource, 3 jobs with slots, 4 wall health, 5 free movement with collisions/separation/diagonals).
 
-**Current plan (after the roadmap), in this order:**
-1. Choose what to spawn without UI (keys `1`/`2`/`3` = imp/goblin/knight, right-click spawns, Shift+right-click spawns owner 1). **Done, pushed.**
-2. Combat in four pieces: (1) seeing, (2) `CHASE`, (3) `ATTACK`, (4) dying. **All four done this session and working, but not pushed.**
-3. **Next:** a generic "path to a point" function in `world.gd`. It's the shared base for:
-   - wander/idle (the creature picks a random walkable point nearby),
-   - player commands (select creatures, then the point comes from the mouse).
-4. Basic UI menu to pick the creature to drop (replaces keys 1/2/3, calls the same `spawn_creature`).
-5. Pick up a creature and drop it somewhere else. This takes the creature out of its job and state, then puts it back in IDLE.
+**Feature list (Godot system each one teaches).** Done: ✅
+- ✅ Combat: seeing, CHASE, ATTACK, dying, knockback
+- ✅ Generic path-to-point (`find_path_to_point`) + middle-click command
+- ✅ Look-around in IDLE (random turn on a timer; instant, not smooth, by choice)
+- ✅ Hit flash: **Tween**
+- ✅ Spawn menu: **Control nodes**, CanvasLayer, containers, button signals, **Theme / StyleBox**, icons, ButtonGroup
+- ✅ Gold tiles + gold counter: **Autoload** (`GameState`) + **custom signals**
+- ⏳ **Feature 5 (in progress): spawning costs gold**, `Button.disabled`, disabled StyleBox
+- Later (pick freely): Area2D vision (`body_entered`, replaces the O(n²) loop), line of sight (RayCast2D / `intersect_ray`), pick up / drop (mouse picking, `reparent`, `z_index`), AnimatedSprite2D / AnimationPlayer, GPUParticles2D (dig debris, hits), AudioStreamPlayer2D, rooms (TileSet custom data layers), fog of war (CanvasItem shader), creature needs (Timer nodes + node-based state machine), save/load (FileAccess + JSON / ResourceSaver), main menu + pause (`change_scene_to_packed`).
 
 ## How to work with José
 
-- Explain the idea and the structure, make him think it through, and let him write the code. Don't hand over finished code; help when he's stuck.
-- When he says he's confused or can't figure it out ("não percebi", "não estou a perceber", "diz-me tu", "tens de me ajudar mais"), explain directly (what each part does, the chain step by step, with a short snippet), then give one short check question. This session it worked for the CHASE entry block (`seen` vs `enemy`) and `die()`.
-- When he asks "what should it be" about a single value or line, just give it with a one-line reason for each wrong alternative (this session: the ATTACK leave distance).
-- **Exception:** for pure debug/tooling code he explicitly asks for, just write it and say where it goes.
-- **Short and to the point.** A numbered list of the concrete problems, each with why it breaks, most serious first.
-- Say which file each code snippet belongs to (e.g. `# world.gd`) at the top of the snippet.
-- American English. He writes in Portuguese (or English); still answer in English.
+**Updated this session (2026-12-09):** he writes **everything himself**. Claude guides by **objectives**: for each feature give the **Goal**, the **Godot pieces to look up** (name the exact class/function/property), **Things to think about** (2-3 design questions), and **It's done when** (a concrete test). Help only when he's stuck.
+- When he's in **completely new territory** (e.g. UI, which he had never done), give step-by-step editor instructions (which node, which Inspector property, which menu) and small snippets for new patterns. It worked well for the spawn menu, the Theme editor and the gold signal chain.
+- When he says he's confused or can't figure it out ("não percebi", "não estou a perceber", "tens de me ajudar mais", "i need help here"), explain directly: what each part does, the chain step by step, a short snippet, then at most one check question. If he's still wrong after one hint, give the line.
+- When he asks "what should it be" about one value/line, just give it, with a one-line reason.
+- Pure debug/tooling code he explicitly asks for: just write it and say where it goes.
+- **Short and to the point.** For reviews: a numbered list of the real problems, each with why it breaks, most serious first; then what's good in one line.
+- Say which file each snippet belongs to (`# world.gd`) at the top.
+- **American English**, even when he writes in Portuguese.
 - Name the specific function/property when pointing at a large API class.
-- When he says a step is "good enough" and wants to move on, respect it: note the limitation and go to the next step.
-- He pushes to GitHub and asks "review the code on GitHub". Fetch the repo (`git clone`/`git pull` of `LoneWolfO1/dungeon_keeper_clone_godot`) and review the diff since the last commit you saw. He also pastes files directly in chat (often as attachments).
-- He wants the real problems first and checks second. Lead with actual bugs; keep check questions to one. He often skips check questions; if one matters for a bug (like the hysteresis one this session), answer it yourself after asking twice.
-- When something he didn't write is unclear, he asks "what is this". Give the purpose in one line before the code.
-- When "nothing happens" in a test, check the data too, not just the code (this session again: `attack_range = 5` could never be reached).
-- When an error points at a correct-looking line, suspect the editor cache first (Project → Reload Current Project), especially with `Creature` ↔ `Job` referencing each other.
-- The project has `GDScript_Course_Notes.pdf` and a Docs study guide, "Godot & GDScript Study Guide — Dungeon Keeper Clone" (https://claude.ai/artifact/EH2uxhuLMJhTaNLkdKhdLJ). Point him to its sections when a concept comes back. Not in it yet: velocity/`move_and_slide`, collision layers/masks, `modulate` (multiplies colors), early `return` in loops, `.tres` shared vs instance data, `InputEventKey` / `event.echo`, indentation deciding which `if` owns an `else` / what's inside a loop, `_draw()` local coordinates, `angle_to` / `rotated` / `deg_to_rad`, plus from this session: `:=` only with `var` and local variables shadowing members, `is_instance_valid` vs `null`, `queue_free()` being deferred to the end of the frame, hysteresis (different enter/leave thresholds), operator precedence of `and`/`or`.
+- When he says something is "good enough" or he doesn't want it (smooth turning), respect it, note the limitation, move on.
+- He pushes and says "reve o código no GitHub" / "review the code". `git clone`/`git pull` the repo and diff against the last commit you saw. If GitHub doesn't have what he describes, tell him (this session the look-around work wasn't pushed at first; `git status` found it).
+- Check questions: max one per reply. He often skips them; if one matters for a bug, answer it yourself the second time.
+- When something he didn't write is unclear, he asks "what is this". Purpose in one line first.
+- When "nothing happens" in a test, check the data too (an empty Inspector slot, a value left at 0), not just the code. This session: the `gold` export was never assigned.
+- When an error points at a correct-looking line, suspect the editor cache (Project → Reload Current Project).
+- Project resources: `GDScript_Course_Notes.pdf`, and the Docs study guide "Godot & GDScript Study Guide — Dungeon Keeper Clone" (https://claude.ai/artifact/EH2uxhuLMJhTaNLkdKhdLJ). Not in it yet: velocity/`move_and_slide`, collision layers/masks, `modulate` (multiplies colors), early `return`, `.tres` shared vs instance data, `InputEventKey`/`event.echo`, indentation and `else` ownership, `_draw()` local coordinates, `angle_to`/`rotated`/`deg_to_rad`, `:=` only with `var` / shadowing, `is_instance_valid`, deferred `queue_free()`, hysteresis, `and`/`or` precedence; plus this session: Tween (`create_tween`, sequential steps, `"prop:sub"` paths, `kill()`), Control nodes / containers / anchors / CanvasLayer, `_unhandled_input` vs GUI, Theme editor / StyleBoxFlat / StyleBoxTexture (`axis_stretch`), Autoload, custom signals and `connect(callable)` (no `()`), `Dictionary.get(key, default)`.
 
 ## What happened this session
 
-- **Reviewed `9dc18c2`**: the debug draw and red tint were pushed. He changed the vision defaults to `awareness_radius 25`, `vision_angle 15`, `vision_radius 120`. Flagged: a 15° cone is ~31 px wide at 120 px (almost a line), 25 px awareness is less than a tile, and no `.tres` overrides these, so all three creature types share them. He didn't change them.
-- **`can_fight` lives on `type`**: he wrote `self.can_fight`. Explained per-creature state (`creature.gd`) vs shared kind data (`type`), the same trap as `creature.can_dig` before. Fixed to `type.can_fight`.
-- **Which states can enter CHASE:** he said IDLE and WALKING. Agreed. DIGGING is excluded: only imps dig, and imps can't fight; interrupting a digger would need job cleanup. Chasing from WALKING loses the current path (fine for now).
-- **CHASE entry:** first attempt had a local `var enemy :=` shadowing the member, no state check, and `can_fight` checked inside `find_enemy()`'s loop. Then `enemy := find_enemy()` without `var` (syntax error). He said he was confused; explained directly with the `seen` (local, this frame) vs `enemy` (member, the lock) snippet. The state check is what makes the lock: a chasing creature doesn't re-scan.
-- **CHASE movement:** he wrote it himself (the WALKING velocity/facing lines toward `enemy.position`), with an `is_instance_valid` guard → IDLE.
-- **ATTACK**, through several rounds:
-  - `attack_range` was 0, then 5. The collision circles (r = 6.08) keep the centers ≥ ~12 px apart, so it's now **18**.
-  - `attack_timer -= type.attack_damage` → `delta`.
-  - He reset `dig_timer` instead of `attack_timer`.
-  - The guard set IDLE but kept running into `enemy.position` (needed `else`).
-  - The timer is now reset when entering ATTACK.
-  - Leave threshold: same value → flicker; `* 6` (108 px, hitting from 3 tiles away); now **`* 1.25`** *(unconfirmed in code, he reported working)*.
-- **Dying:** he proposed checking health in `_physics_process` and self-freeing. Agreed that the creature frees itself, but suggested checking at the moment of damage: `take_damage(amount)` → `die()`. `die()` was given directly (he left `????`): `job.remove_worker(self)` if it has a job, then `queue_free()`. His first `take_damage` had `health += amount` and was called on `self` instead of `enemy`. Fixes reported *(unconfirmed in code)*.
-- **"Could not resolve external class member remove_worker"**: `job.gd` was correct. It was a stale editor cache from the `Creature` ↔ `Job` cyclic reference, and disappeared after a reload. The `UNASSIGNED_VARIABLE` warnings on `closest_target` (creature.gd:72, world.gd:244) are harmless; initialize to `= null` to silence them.
-- He raised two new goals: (1) creatures stop at a range and attack (done), (2) wander/look around waiting for enemies, plus player commands (select and send creatures), plus pick up/drop. Agreed order: finish combat, then a generic path-to-point, then wander + commands, then pick up/drop.
-- **The three combat tests** proposed (goblin vs knight; two goblins vs one knight; knight vs digging imps): he said "okay its working". Unclear if he ran all three, especially test 3 (imp dying while in a job).
+- **Combat review (`02589ca`)**: `take_damage(enemy.type.attack_damage)` damaged the attacker itself (a knight attacking an imp would kill itself). Fixed to `enemy.take_damage(type.attack_damage, push)`.
+- **Design question 13 answered**: (a) the AStar stays in `world`; creatures get a reference with option 1 (`creature.world = self` in `spawn_creature`, before `add_child`) and `class_name World`. (b) the end of a path goes to DIGGING only if `job != null`, else IDLE. He first deleted the `dig_timer` reset by mistake; restored.
+- **`find_path_to_point`** written by him. Note: he used `push_back(to)` (append) instead of replacing the last point; accepted, since it also fixes the same-cell case (`indice = 1`).
+- **Middle-click command**: sends all own fighters to the mouse. Known: a creature fighting ignores it (next frame it sees the enemy and goes back to CHASE).
+- **Knockback**: explained that `velocity` is reset every frame, so a push needs its own member that decays. Several wrong tries (moving `enemy.position *=` inside `take_damage`, parameter shadowing the member, adding before the `velocity =` reset). Final version works.
+- **Look-around**: `look_timer` + `type.look_interval` (2.0), random turn ±180°, randomized reset. Smooth turning was proposed (`turn_remaining` + `clampf` version, better than `look_target` which goes stale after walking) but **he chose not to do it**.
+- **Direction change** (see Goal): faster, learn many Godot systems, he does everything himself.
+- **Tween hit flash**: explained Tweens start by themselves, steps are sequential, `$name` finds children (not self), node `create_tween()` vs `get_tree().create_tween()`, `"modulate:a"` sub-properties, and that `modulate = WHITE` every frame overrides tweens. He did a fade-in/fade-out flash (0.1 + 0.1 s) and the bonus `tween.kill()` on overlap.
+- **Spawn menu**: CanvasLayer `UI` → PanelContainer → MarginContainer → SpawnMenu (HBox) with three Buttons, connected in the editor to `PlayerController._on_*_button_pressed()` which set `selected_scene`. Explained `_unhandled_input` doesn't get clicks the GUI used. Anchors: only the outermost Control (PanelContainer) can be positioned; containers control their children. Theme editor: StyleBox tab hidden behind the `>` arrows; Theme Overrides (Inspector) is per-node, the Theme is shared. He used a **StyleBoxTexture** for the panel; tiling via **Axis Stretch → Tile / Tile Fit**.
+- **Gold**: new `gold.tres` TileType; terrain noise band 0–0.05 = gold; `GameState` autoload with `gold_changed` signal, `add_gold`, `get_gold`; `on_creature_hit` adds 10 gold to the digger's owner when a **gold** tile breaks; a Label script shows it. Bugs found and fixed: the `gold` export was never assigned (null → crash), `draw_grid` didn't draw gold, `print(value)` ×10,000 removed. Gold uses atlas tile `(0,1)`, which already had a collision square.
+- **Feature 5 (spawn costs) explained** (goal, pieces, questions below). He has only added `creature_cost` so far.
 
-## Current state (from the pasted files + reported fixes)
+## Current state (from the files at `840ca98`)
 
-**Done (NOT pushed):**
+**Newly done:**
+
+```gdscript
+# world.gd
+func find_path_to_point(from: Vector2, to: Vector2) -> PackedVector2Array:
+	var pts := PackedVector2Array()
+	var from_cell: Vector2i= conv_to_map(from)
+	var to_cell:Vector2i = conv_to_map(to)
+	if is_inside(from_cell) and is_inside(to_cell) and grid[to_cell.x][to_cell.y].type.walkable:
+		var path:= astar.get_id_path(from_cell,to_cell)
+		if (path.is_empty()):
+			return pts
+		for p in path:
+			pts.append(tile_map.map_to_local(p))
+		pts.push_back(to)
+		return pts
+	else: return pts
+```
 
 ```gdscript
 # creature.gd
-enum State{IDLE,WALKING,DIGGING,CHASE,ATTACK}
-var enemy: Creature
-var attack_timer: float
-var health: int            # should now be float (unconfirmed)
-var facing: Vector2 = Vector2.RIGHT.rotated(randf() * TAU)   # random start facing
-
-func die():
-	if job != null:
-		job.remove_worker(self)
-	queue_free()
-
-func take_damage(amount):          # should be amount: float, health -= amount (reported fixed)
+func take_damage(amount: float, push: Vector2):
 	health -= amount
+	knockback += push
+	if tween :
+		tween.kill()
+	tween = create_tween()
+	tween.tween_property(self, "modulate", Color.RED, 0.1)
+	tween.tween_property(self, "modulate", Color.WHITE, 0.1)
 	if health <= 0:
 		die()
 
-func _physics_process(delta: float) -> void:
-	velocity = get_separation() * PUSH_SPEED
-	if type.can_fight and (state == State.IDLE or state == State.WALKING):
-		var seen := find_enemy()
-		if seen != null:
-			enemy = seen
-			state = State.CHASE
-	match state:
-		State.IDLE:
-			modulate = Color.WHITE
-		# WALKING / DIGGING unchanged
-		State.CHASE:
-			modulate = Color.RED
-			if not is_instance_valid(enemy):
-				enemy = null
-				state = State.IDLE
-			else:
-				velocity += position.direction_to(enemy.position) * min(speed, position.distance_to(enemy.position)/delta)
-				facing = position.direction_to(enemy.position)
-				if position.distance_to(enemy.position) <= type.attack_range:
-					state = State.ATTACK
-					attack_timer = type.attack_interval
-		State.ATTACK:
-			if not is_instance_valid(enemy):
-				enemy = null
-				state = State.IDLE
-			else:
-				if position.distance_to(enemy.position) > type.attack_range * 1.25:
-					state = State.CHASE
-				facing = position.direction_to(enemy.position)
-				attack_timer -= delta
-				if attack_timer <= 0:
-					attack_timer = type.attack_interval
-					enemy.take_damage(type.attack_damage)
-	move_and_slide()
-	queue_redraw()
-```
+# _physics_process, top
+velocity = get_separation() * PUSH_SPEED
+velocity += knockback
+knockback = knockback.move_toward(Vector2.ZERO, KNOCKBACK_DECAY * delta)
 
-`find_enemy()` is unchanged; the `can_fight` check is now in `_physics_process`, not in the loop.
+# IDLE
+look_timer -= delta
+if look_timer <= 0:
+	facing = facing.rotated(deg_to_rad(randf_range(-180, 180)))
+	look_timer = randf_range(type.look_interval * 0.5, type.look_interval * 1.5)
+
+# WALKING, path finished
+if job != null:
+	state = State.DIGGING
+else :
+	state = State.IDLE
+dig_timer = type.dig_interval
+arrived.emit(self)
+
+# ATTACK, on hit
+var push := position.direction_to(enemy.position) * type.knockback_strength
+enemy.take_damage(type.attack_damage,push)
+```
 
 ```gdscript
-# creature_type.gd
-@export var max_health: int = 10        # should be float (unconfirmed)
-@export var attack_range: float = 18.0
-@export var attack_damage: float = 2
-@export var attack_interval: float = 0.8
-@export var awareness_radius: float = 25.0
-@export var vision_angle: float = 15.0
-@export var vision_radius: float = 120.0
+# game_state.gd (Autoload "GameState")
+signal gold_changed(owner_id: int, amount: int)
+var gold_owner: Dictionary = {}
+func add_gold(owner_id, amount: int):
+	gold_owner[owner_id] = gold_owner.get(owner_id, 0) + amount
+	gold_changed.emit(owner_id,gold_owner[owner_id])
+func get_gold(owner_id: int) -> int:
+	return gold_owner.get(owner_id, 0)
 ```
 
-**To verify after he pushes:**
-- `take_damage` is called on `enemy`, subtracts, and is typed `float`. `health` and `max_health` are `float`.
-- The ATTACK leave check uses `* 1.25`.
-- Test 3: a knight kills a digging imp; the other imps keep digging; no crash in `on_creature_hit` / `release_workers`.
+```gdscript
+# label.gd (on UI/.../SpawnMenu/Label)
+@export var owner_id: int = 0
+func _ready() -> void:
+	text = "Gold : " + str(GameState.get_gold(owner_id))
+	GameState.gold_changed.connect(_on_gold_changed)
+func _on_gold_changed(changed_owner,amount):
+	if changed_owner == owner_id:
+		text = "Gold : " + str(amount)
+```
+
+`creature_type.gd` new fields: `knockback_strength 150`, `look_interval 2.0`, `creature_cost 10` (no `.tres` overrides yet, so all creatures cost 10). `CreatureType` also has everything from before.
+
+**Feature 5 still to do:** `spend_gold(owner_id, amount) -> bool` in `GameState`; check it before spawning; buttons listen to `gold_changed` and set `Button.disabled`; `disabled` StyleBox in the Theme; per-`.tres` costs; a starting gold amount (else 0 gold → can't spawn the first imp).
 
 **Still broken / leftovers:**
-- No `lose_radius`: once in CHASE, a creature follows its target forever (until it dies).
-- ATTACK has no visual (still red from CHASE). A hit flash would help.
-- When CHASE ends, the creature goes to IDLE and its old path is lost.
-- The end of a path always means DIGGING + `arrived` (WALKING's `else`). This will break wander/commands; see the next step.
-- Creature-vs-creature physics: the mask is 1 (walls only), so creatures don't physically collide with each other; only separation (radius 10) keeps them apart.
-- Vision: the 15° cone is very narrow and the 25 px awareness is small; no `.tres` overrides; vision sees through walls; idle creatures never turn (random start facing only).
-- Per frame, each creature loops all creatures twice (separation + vision), so O(n²). Later run `find_enemy()` on a timer.
-- `world.tscn` still sets nonexistent `imp_scene` / `knight_scene` exports on World.
-- Carried over: a wall with a walkable neighbor in a **separate cave** passes `has_walkable_neighbor` but has no path (rare; accepted). Tuning: `SEPARATION_RADIUS` 10 vs ~16 px sprites; `dig_spot` could use `dir * ~9`. Tile `(0,1)` in the terrain TileSet has a collision square (unused). Minor: `astar.region` uses `grid.size()` for both sides; `astar.cell_size = 16` unused (tiles are 32); loop variable named `imp` in `give_work_to_all` / `restart`; `signal arrived` unused by anything but world; `conv_to_local` uses `tile_map.to_local` on a World-relative position (harmless at 0,0). A deselected wall keeps its reduced health. `closest_target` warnings (init to `null`).
+- A creature in a fight ignores the middle-click command (re-sees its enemy). Fix idea: a `commanded` flag that disables scanning until arrival.
+- Imps can't be commanded (an imp with a `job` would "dig" at the destination). Handle with pick up/drop (clear the job first).
+- No `lose_radius` (CHASE forever); CHASE → IDLE loses the old path; ATTACK → CHASE still runs the rest of the ATTACK branch that frame (could hit once more).
+- Gold forms a thin layer around every cave edge (noise band 0–0.05). Idea: a second `FastNoiseLite` for veins inside rock.
+- `player_controller.gd`: `@export var world: Node2D` could be `World` (type-checked calls). Keys 1/2/3 still work alongside the buttons. `label.gd` and the node name `Label` are generic.
+- `signal arrived` is emitted but nothing connects to it.
+- Vision: 15° cone, 25 px awareness, no `.tres` overrides, sees through walls. O(n²): separation + vision loop all creatures each frame.
+- Creatures don't physically collide with each other (mask 1 = walls only); only separation.
+- Carried over: separate-cave walls pass `has_walkable_neighbor` but have no path (accepted); `astar.region` uses `grid.size()` for both sides; `astar.cell_size = 16` unused (tiles are 32); loop variable `imp` in `give_work_to_all`/`restart`; `conv_to_local` uses `tile_map.to_local` on a World-relative position (harmless at 0,0); a deselected wall keeps its reduced health; `closest_target` UNASSIGNED warnings (init to `null`); `restart()` doesn't reset gold.
 
 ## Unanswered check questions
 
-1. After `release_workers` runs (wall breaks), what still references the finished `Job`? Since it's `RefCounted`, what happens to it?
+1. After `release_workers` runs, what still references the finished `Job`? Since it's `RefCounted`, what happens to it?
 2. In `release_workers`, why must `worker.path_array = []` come before `give_work(worker)`?
 3. In `cell_deselect`, why must `var job = jobs[cell]` come before `jobs.erase(cell)`?
 4. Why does `dig_timer` live in `creature.gd` and not in `CreatureType`?
 5. Why did the old `position += direction * speed * delta` never stop exactly on the target, while `move_toward` does?
 6. In `has_walkable_neighbor`, if all 4 neighbors are rock, which line returns, and how many times did the loop run?
 7. If you press `3` and then right-click five times, what spawns, and why?
-8. If `vision_angle` is 360, what shape does the cone become, and why?
-9. A goblin that never walked: which way is it "looking"? (Now random.)
-10. In the debug draw, why `facing.rotated(half) * vision_radius` and not just `facing.rotated(half)`?
-11. Why are the parentheses around `state == State.IDLE or state == State.WALKING` necessary? What would a WALKING imp do without them? (`and` binds tighter, so `(false and IDLE) or WALKING` → true → the imp searches and chases.)
-12. After `queue_free()`, the attacker's `enemy` still points at the dead creature. What in the code protects the attacker on the next frame?
-13. **Design (asked right before the handoff, must be answered first next session):** (a) The creature has no reference to `world` (which owns the AStar). How should it get one, and why? (b) The end of a path always goes to DIGGING. What should decide DIGGING vs IDLE at the end of a path?
+8. If `vision_angle` is 360, what shape does the cone become?
+9. In the debug draw, why `facing.rotated(half) * vision_radius` and not just `facing.rotated(half)`?
+10. After `queue_free()`, the attacker's `enemy` still points at the dead creature. What protects the attacker on the next frame?
+11. Feature 5 design (asked, not answered): (a) `selected_scene` is a `PackedScene` with no `type` until instantiated; where do you read the cost before spending, and what happens to an instance you can't pay for? (b) Should Shift+right-click (owner 1) cost owner 1's gold? (c) With 0 gold at start, how does the game begin? (d) Why does `spend_gold` returning a `bool` help the caller?
 
 ## Files
 
-- `world.gd`: grid, AStar (diagonals only if no obstacles), `jobs`, marking/unmarking, terrain + health, `spawn_creature(pos, scene, owner_id)` (sets `owner_id` before `add_child`, connects `hit`, adds to group "creatures"), work assignment (`give_work` skips non-diggers, `find_job`, `release_workers`, `give_work_to_all`), neighbors, paths (`get_best_path` to a wall's neighbors, `dig_spot`), wall damage (`on_creature_hit`), `restart`.
-- `player_controller.gd`: exports `world`, `imp_scene`, `goblin_scene`, `knight_scene`, `owner_id` (0); `selected_scene` (keys 1/2/3, imp in `_ready`); right-click spawns with `owner_id`, Shift+right-click with owner 1; selection rectangle, `mark_area`, Shift+drag `deselect_area`; restart key.
-- `creature.gd`: `CharacterBody2D`; `owner_id`, `facing` (random start), `enemy`, `attack_timer`; state machine IDLE / WALKING / DIGGING / CHASE / ATTACK; `path_array` setter; separation; `find_enemy()`; `take_damage` / `die`; debug draw (`_draw`, `queue_redraw`); signals `arrived` and `hit`.
-- `creature_type.gd`: shared creature data (`can_fight` true, `can_dig` false, health, speed range, dig, attack 18 / 2 / 0.8, awareness 25, vision 15° / 120).
-- `job.gd`: `cell`, `max_workers` (5), `workers`, `has_free_slot`, `add_worker`, `remove_worker` (now used by `die()`).
-- `tile.gd` / `tile_type.gd`: per-cell data (`type`, `marked`, `owner_id`, `gold_amount`, `health`) / shared tile-kind data (`walkable`, `diggable`, `max_health` 40). `rock.tres`, `dug_floor.tres`.
-- `camera_2d.gd`: camera movement and zoom.
-- Resources: `imp.tres` (`can_dig = true`, `can_fight = false`), `goblin.tres` (defaults only), `knight.tres` (max_health 30, speed 120–160).
-- Scenes: Main root with `World` (`TileMapLayer` with physics TileSet, 32×32 tiles, `MarkLayer`), `PlayerController` (0,0; `world` export → World; three creature scenes linked) and `Camera2D` as siblings. `imp.tscn`, `knight.tscn`, `goblin.tscn`: `CharacterBody2D` root (Floating, layer 2, mask 1) + `Sprite2D` (scale 0.5, atlas: knight (96,0), goblin (96,32)) + `CollisionShape2D` (circle r = 6.08, offset (0,1)), script `creature.gd`, different `type`.
-- Project physics layer names: 1 `walls`, 2 `creatures`.
-- Repo: `LoneWolfO1/dungeon_keeper_clone_godot`, project inside `dungeon-keeper-clone/`, `.gitignore` = `.godot/`. Local clone: `~/Documents/Godot_Projects/dungeon_keeper_clone_godot`. Workflow: `git add .` → `git commit -m "..."` → `git push`.
+- `world.gd` (`class_name World`): grid, AStar (diagonals only if no obstacles), `jobs`, marking/unmarking, terrain (rock / dug_floor / gold by noise) + health, `draw_grid` (rock `(1,0)`, floor `(0,0)`, gold `(0,1)`), `spawn_creature(pos, scene, owner_id)` (sets `owner_id` and `world` before `add_child`, connects `hit`, group "creatures"), work assignment (`give_work`, `find_job`, `release_workers`, `give_work_to_all`), `get_best_path` / `dig_spot`, `find_path_to_point`, `on_creature_hit` (wall damage, gold reward), `restart`.
+- `player_controller.gd`: exports `world`, three scenes, `owner_id` (0); `selected_scene` (keys 1/2/3 + three `_on_*_button_pressed`); right-click spawn (Shift = owner 1); middle-click sends own fighters to the mouse; selection rectangle, `mark_area`, Shift+drag `deselect_area`; restart key.
+- `creature.gd` (`class_name Creature`): `CharacterBody2D`; `owner_id`, `world`, `facing`, `enemy`, `job`, timers (`dig`, `attack`, `look`), `knockback`, `tween`; states IDLE / WALKING / DIGGING / CHASE / ATTACK; `path_array` setter; separation; `find_enemy()`; `take_damage(amount, push)` with Tween flash / `die()`; debug draw; signals `arrived`, `hit`.
+- `creature_type.gd`: shared creature data (fight/dig flags, health, speed, dig, attack 18 / 2 / 0.8, awareness 25, vision 15° / 120, knockback 150, look_interval 2, creature_cost 10).
+- `game_state.gd` (Autoload `GameState`): gold per owner, `gold_changed`, `add_gold`, `get_gold`.
+- `label.gd`: gold Label, `owner_id` export, listens to `gold_changed`.
+- `job.gd`: `cell`, `max_workers` (5), `workers`, `has_free_slot`, `add_worker`, `remove_worker`.
+- `tile.gd` / `tile_type.gd`: per-cell data / shared tile-kind data (`walkable`, `diggable`, `max_health` 40). `rock.tres`, `dug_floor.tres`, `gold.tres` (diggable).
+- `camera_2d.gd`: movement and zoom.
+- Resources: `imp.tres` (`can_dig`, not `can_fight`), `goblin.tres` (defaults), `knight.tres` (health 30, speed 120–160).
+- Scenes: `main.tscn` = Main → `World` (TileMapLayer with physics TileSet, 32×32, collision on rock `(1,0)` and gold `(0,1)`; `MarkLayer`), `PlayerController`, `Camera2D`, `UI` (CanvasLayer) → PanelContainer (Theme `Theme_jjvhh`, Center Bottom, StyleBoxTexture panel) → MarginContainer → SpawnMenu (HBox) → ImpButton / GoblinButton / KnightButton (icons, toggle + ButtonGroup) + Label. Creature scenes: `CharacterBody2D` (layer 2, mask 1) + `Sprite2D` (scale 0.5) + `CollisionShape2D` (circle r = 6.08).
+- Physics layers: 1 `walls`, 2 `creatures`.
+- Repo: `LoneWolfO1/dungeon_keeper_clone_godot`, project inside `dungeon-keeper-clone/`. Local clone: `~/Documents/Godot_Projects/dungeon_keeper_clone_godot`. Workflow: `git add .` → `git commit -m "..."` → `git push`.
 
 ## Failed attempts and pitfalls
 
-- `debug_draw.queue_free()` to hide the rectangle destroyed the node ("previously freed" error). Fix: a `pressed` flag, and redraw.
-- `conv_to_map(start)` on its own line threw the result away. It must be assigned.
-- Converting to a cell in the controller and again inside `spawn` placed imps in the wrong place.
-- Changing `imp_scene` to type `Creature` made the Inspector slot unfillable and `instantiate()` fail. It must stay a `PackedScene`.
-- Deleting the `State.IDLE` branch also removed the `else` that emits `arrived`, so imps never dug.
-- `find_job` called `has_free_slot()` on `closest_target` instead of the loop's `job`.
-- `remove_worker` used `pop_front()`. Fixed to `erase`.
-- `give_work` once called `find_job` twice, and once sent the path to `creature.cell` (doesn't exist).
-- `pass` doesn't leave a function (use `return`); `continue` only works in loops.
-- `astar.set_point_solid(cell)` without a second argument makes the cell **solid**.
-- Calling `update_selected_mark` before setting `tile.marked = false` redraws the mark (happened twice).
-- `job.workers.clear()` placed inside the loop. It belongs after the loop.
-- Keeping the release loop *and* calling `release_workers(job)` releases workers twice.
-- Reading `grid[cell.x][cell.y]` or `jobs[cell]` before the `is_inside` / `jobs.has` guard can crash.
-- `elif` after an `if` that already matches every left click never runs.
-- Removing the "nothing chosen yet" check in `find_job` made it always return `null`.
-- `add_worker` called twice in `give_work`.
-- `grid.type`: the grid array has no `type`; only `grid[x][y]` (a Tile) does.
-- `while` for a timer runs the whole countdown in one frame. Use `if` inside `_process`.
-- Subtracting damage from the timer instead of `delta`; `delta * 60` to get frames.
-- Reading `type` in a variable declaration: exports aren't set yet. Read in `_ready()`. (`randf()` in a declaration is fine.)
-- `hit.emit()` / `hit.emit(hit)` instead of `hit.emit(self)`; no timer reset after the hit.
-- `tile.health == 0` never true unless damage divides health exactly. Use `<= 0`.
-- Untyped `@export var dig_interval = 5` inferred `int`.
-- Git: placeholder path, `gh~` typo, `user.name` typo.
-- `return dig_spot` when `dig_spot` was a suggested function name, not a variable.
-- `best.back()` without an empty guard; `return []` for a `PackedVector2Array` return.
-- Thinking `distance_squared_to(...) >= 10.0` meant "last cell". The index can tell, a distance can't.
-- `modulate.(Color.RED)`; color inside `is_idle()` (side effect in a question function).
-- `n.type.walkable` on a `Vector2i`; must be `grid[n.x][n.y].type.walkable`.
-- `else: return false` inside the neighbor loop, so only the first neighbor was checked.
-- `get_neighbors` without a `return`.
-- `give_work_to_all()` placed before `astar.set_point_solid` / `jobs.erase` in `on_creature_hit`. It must be last.
-- `push += strength` without the direction; `push` added twice in the distance-0 case.
-- Separation at `* speed`. Use a separate, lower `PUSH_SPEED`.
-- Separation with `position +=` pushed idle imps into rock. Fixed by real collision.
-- `velocity += direction + amount` (needs `*`); `velocity` must be reset with `=` each frame; no `delta` in velocity.
-- The Inspector search "layer" hides the "Mask" property.
-- `can_dig` default `true` made knights diggers too. Safe default is `false`; opt in per `.tres`.
-- `not is_idle() and !can_dig` (needs `or`); `creature.can_dig` (lives on `creature.type`).
-- `creature.owner = owner_id` writes Godot's built-in `Node.owner` (expects a Node). Use `owner_id`.
-- The Shift `else` placed at the right-click `if`'s indent → every other mouse event spawned creatures.
-- `selected_scene` left `null` until a key is pressed would crash `instantiate()`. Set it in `_ready()`.
-- `goblin.tres` created with `can_dig = true` (made goblins dig).
-- `find_enemy`'s `if in_circle or in_cone` placed outside the loop.
-- `return other` on the first match returns the first visible enemy in spawn order, not the closest.
-- `shortest_distance = 0` with `distance <= shortest_distance` never true. Needs `closest_target == null or ...`.
-- A typed function with no `return` on every path ("Not all code paths return a value").
-- `facing = Vector2.ZERO` → `angle_to` returns 0 → the cone accepts everything.
-- `modulate = Color.YELLOW` on a green sprite is invisible (multiply removes only blue). Use red for tests on goblins.
-- New `CreatureType` fields left at 0 detect nothing. Give values.
-- This session: `self.can_fight` (lives on `type`). Same trap as `can_dig`.
-- This session: `!type.can_fight` inside `find_enemy()`'s loop. It's a fact about self; check it before calling, so non-fighters skip the loop.
-- This session: `var enemy := find_enemy()` (a local shadowing the member `enemy`, which stays null), then `enemy := find_enemy()` (`:=` needs `var`, syntax error). Use a separate local (`seen`) and assign the member only on switch.
-- This session: entering CHASE with no state check → re-scanned every frame, no lock.
-- This session: `attack_range` 0 / 5 is smaller than the ~12 px the collision circles allow, so ATTACK is never reached.
-- This session: `attack_timer -= type.attack_damage` (use `delta`); reset `dig_timer` instead of `attack_timer`.
-- This session: the guard sets `state = IDLE` but the code below still runs `enemy.position` → crash. Setting a state doesn't leave the branch; use `else`.
-- This session: same threshold to enter and leave ATTACK → flicker; `* 6` → hits from 108 px. Use a slightly bigger leave value (`* 1.25`).
-- This session: `take_damage(...)` with no `enemy.` damaged the attacker itself; `health += amount` healed.
-- This session: "Could not resolve external class member remove_worker" with correct code: stale editor cache from the `Creature` ↔ `Job` cycle. Project → Reload Current Project fixed it.
+- `debug_draw.queue_free()` destroyed the node. Use a flag and redraw.
+- `conv_to_map(start)` on its own line threw the result away.
+- Converting to a cell twice (controller and `spawn`) misplaced imps.
+- Typing `imp_scene` as `Creature` broke the Inspector slot; it must stay a `PackedScene`.
+- Deleting the `State.IDLE` branch removed the `else` that emitted `arrived`.
+- `find_job` called `has_free_slot()` on `closest_target` instead of `job`.
+- `remove_worker` with `pop_front()`; fixed to `erase`.
+- `give_work` called `find_job` twice; sent the path to `creature.cell`.
+- `pass` doesn't leave a function (`return`); `continue` only in loops.
+- `astar.set_point_solid(cell)` without a 2nd argument makes it solid.
+- `update_selected_mark` before `tile.marked = false` redraws the mark.
+- `job.workers.clear()` inside the loop; release loop + `release_workers` → double release.
+- Reading `grid[...]` / `jobs[cell]` before the `is_inside` / `jobs.has` guard.
+- `elif` after an `if` that matches everything never runs.
+- Removing the "nothing chosen yet" check in `find_job` → always `null`.
+- `add_worker` twice; `grid.type` (only `grid[x][y]` has `type`).
+- `while` for a timer runs it all in one frame. Use `if` in `_process`.
+- Subtracting damage from a timer instead of `delta`; `delta * 60`.
+- Reading `type` (an export) in a variable declaration: not set yet. Read in `_ready()`. **Happened again this session** (`var turnig_angle = randf_range(type.look_interval ...)`).
+- `hit.emit()` without `self`; no timer reset after a hit.
+- `tile.health == 0` instead of `<= 0`.
+- Untyped `@export var x = 5` inferred `int`.
+- Git typos; `return dig_spot` (a function name, not a variable).
+- `best.back()` without an empty guard; `return []` for a `PackedVector2Array` (also this session in `find_path_to_point`; return the empty `pts`).
+- Distance used for "last cell" (use the index).
+- `modulate.(Color.RED)`; side effects in `is_idle()`.
+- `n.type.walkable` on a `Vector2i`.
+- `else: return false` inside the neighbor loop.
+- `get_neighbors` without `return`.
+- `give_work_to_all()` before `set_point_solid`/`jobs.erase`.
+- Separation: `push += strength` without direction; push added twice; `* speed`; `position +=` pushed imps into rock.
+- `velocity += direction + amount`; `velocity` must be reset with `=` each frame.
+- Inspector search "layer" hides "Mask".
+- `can_dig` default `true`; `not is_idle() and !can_dig`; `creature.can_dig` (lives on `type`).
+- `creature.owner = owner_id` writes `Node.owner`. **Again this session**: `GameState.get_gold(owner)` in the Label. Use an `owner_id`.
+- Shift `else` at the wrong indent; `selected_scene` null until a key press.
+- `goblin.tres` with `can_dig = true`.
+- `find_enemy`'s check outside the loop; `return other` on the first match; `shortest_distance = 0` without the `null` check.
+- Typed function missing a `return` on some path.
+- `facing = Vector2.ZERO` → cone accepts everything.
+- `modulate = Color.YELLOW` invisible on green sprites.
+- New `CreatureType` fields left at 0 do nothing.
+- `self.can_fight` (lives on `type`); `can_fight` checked inside `find_enemy`'s loop.
+- `var enemy :=` shadowing the member; `enemy :=` without `var`.
+- Entering CHASE without a state check (no lock).
+- `attack_range` smaller than the collision circles allow.
+- `attack_timer -= type.attack_damage`; resetting `dig_timer` instead of `attack_timer`.
+- Setting `state = IDLE` doesn't leave the branch; use `else`.
+- Same enter/leave threshold → flicker; `* 6` → hits from 108 px.
+- `take_damage` without `enemy.` / `health += amount`.
+- Stale editor cache with `Creature` ↔ `Job`: reload the project.
+- This session: `take_damage(enemy.type.attack_damage)` on self (attacker hurt itself), then `enemy.take_damage(enemy.type.attack_damage)` (enemy's own damage number).
+- This session: deleting `dig_timer = type.dig_interval` when told to change the DIGGING line.
+- This session: knockback via `enemy.position *= ...` / `position *= ...` inside `take_damage` (teleports, uses the victim's `enemy`, crashes for imps whose `enemy` is null). Knockback must go through `velocity`.
+- This session: a parameter named like the member (`knockback`) hides it; passing the attacker's own `knockback` instead of computing the push.
+- This session: adding `knockback` to `velocity` **before** `velocity = get_separation() * PUSH_SPEED` (erased the same frame).
+- This session: `look_timer += delta` (counts up, never fires); using a time value (1–3 s) as an angle; computing the random angle once in `_ready`.
+- This session: Tween on `$creature` (no such child; use `self`), `get_tree().create_tween()` (not tied to the node), tweening only `"modulate:r"` to 0, Tween placed in the attacker; `modulate = WHITE` every frame in IDLE/ATTACK overrode it.
+- This session: setting the anchor on a node inside a container (ignored; only the outermost Control can be positioned).
+- This session: copy-pasted StyleBoxes are shared; use **Make Unique**.
+- This session: `connect()` with no callable; `emit_signal(_on_gold_changed(...))` inside the receiver (infinite recursion). The receiver only updates `text`.
+- This session: `Dictionary.get(key)` without a default returns `null` from an `int` function.
+- This session: a new `@export` (`gold`) left empty in the Inspector → `null` type → crash at `.type.max_health`. Also a new tile type must be added to `draw_grid` and given TileSet collision.
+- This session: `print()` inside the 10,000-cell terrain loop.
 
 ## Next step
 
-1. Ask him to **push** the combat work, then review the diff against `9dc18c2` and confirm the *(unconfirmed)* items (`enemy.take_damage`, `health -=`, float types, `* 1.25`, `die()`). Ask whether test 3 (knight kills a digging imp) passed.
-2. Get his answers to design question 13: (a) how the creature reaches `world` (options: world sets `creature.world = self` in `spawn_creature`; `get_parent()`; a signal asking for a path); (b) the end of a path → DIGGING only if `job != null`, else IDLE.
-3. Write `world.gd`'s generic path function: from a position to a floor position, convert both to cells, guard `is_inside` + walkable, `astar.get_id_path`, convert to local positions (end at the exact point), return `PackedVector2Array` (empty if no path).
-4. Fix WALKING's end-of-path `else` to depend on `job`.
-5. Wander: in IDLE (fighters only), a timer; when it fires, pick a random walkable point within a radius, ask world for the path, assign `path_array`. The cheap step first: rotate `facing` randomly every few seconds ("looking around").
-6. Player commands: select creatures (reuse the selection rectangle?) and right-click a point → the same path function.
-7. Later: `lose_radius` for CHASE, an ATTACK hit flash, line of sight (raycast on `walls`), `find_enemy` on a timer, the UI menu, pick up / drop.
+1. **Feature 5, spawning costs gold:**
+   1. Per-creature cost in each `.tres` (imp cheap, knight expensive).
+   2. `GameState.spend_gold(owner_id, amount) -> bool` (subtract + emit only if enough).
+   3. Decide where the cost is read before spending (question 11a) and call `spend_gold` before spawning; decide the owner 1 test-spawn rule.
+   4. Starting gold (e.g. `add_gold(0, 50)` at start) so the first imp can be bought.
+   5. Buttons listen to `gold_changed` and set `Button.disabled`; style the `disabled` StyleBox in the Theme.
+   6. Done when: spawning subtracts the right price, gold never goes below 0, buttons grey out and come back.
+2. Small cleanups when convenient: `world: World` type in `player_controller.gd`; `restart()` resets gold.
+3. Then pick the next Godot system from the feature list. Suggested: **Area2D vision** (physics signals, fixes O(n²)), then **pick up / drop**.
