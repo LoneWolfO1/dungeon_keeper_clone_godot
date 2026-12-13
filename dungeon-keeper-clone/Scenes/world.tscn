@@ -4,6 +4,7 @@
 [ext_resource type="Resource" uid="uid://c54lgxcqxdpcg" path="res://Resources/rock.tres" id="2_8j60k"]
 [ext_resource type="Resource" uid="uid://csp6aa4brrmkp" path="res://Resources/dug_floor.tres" id="3_fo5ed"]
 [ext_resource type="Texture2D" uid="uid://b54qo6fv7msy1" path="res://Textures/atlas.png" id="4_8j60k"]
+[ext_resource type="Resource" uid="uid://cwkousy4f5e1l" path="res://Resources/gold.tres" id="4_fo5ed"]
 
 [sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_fo5ed"]
 texture = ExtResource("4_8j60k")
@@ -36,6 +37,7 @@ sources/0 = SubResource("TileSetAtlasSource_5ukr8")
 script = ExtResource("1_5a7ea")
 rock = ExtResource("2_8j60k")
 dug_floor = ExtResource("3_fo5ed")
+gold = ExtResource("4_fo5ed")
 
 [node name="TileMapLayer" type="TileMapLayer" parent="." unique_id=632783675]
 tile_set = SubResource("TileSet_x80ey")

@@ -16,3 +16,4 @@ extends Resource
 @export var vision_radius: float = 120.0
 @export var knockback_strength: float = 150.0
 @export var look_interval: float = 2.0
+@export var creature_cost: int = 10

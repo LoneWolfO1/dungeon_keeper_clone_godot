@@ -84,16 +84,16 @@ func generate_terrain() -> void:
 	for x in grid.size():
 		for y in grid[x].size():
 			var value = noise.get_noise_2d(x, y)
-			print(value)
 			if (value >= 0.05):
 				grid[x][y].type = dug_floor
 				grid[x][y].marked = false
-			elif (value <0):
-				grid[x][y].type = rock
-				grid[x][y].marked = false
 			else:
-				grid[x][y].type = gold
-				grid[x][y].marked = false
+				if value <0:
+					grid[x][y].type = rock
+					grid[x][y].marked = false
+				else:
+					grid[x][y].type = gold
+					grid[x][y].marked = false
 			grid[x][y].health = grid[x][y].type.max_health
 
 
@@ -120,6 +120,8 @@ func draw_grid():
 				tile_map.set_cell(Vector2i(x, y), 0, Vector2i(1,0))
 			if (tile.type == dug_floor):
 				tile_map.set_cell(Vector2i(x, y), 0, Vector2i(0,0))
+			if (tile.type == gold):
+				tile_map.set_cell(Vector2i(x, y), 0, Vector2i(0,1))
 
 
 func update_selected_mark(x: int, y :int):

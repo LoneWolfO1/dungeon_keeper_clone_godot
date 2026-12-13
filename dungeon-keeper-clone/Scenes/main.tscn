@@ -4,7 +4,7 @@
 [ext_resource type="PackedScene" uid="uid://c00nqsi0y0i8p" path="res://Scenes/player_controller.tscn" id="2_8gbba"]
 [ext_resource type="PackedScene" uid="uid://eatktlfcws" path="res://Scenes/camera_2d.tscn" id="3_8gbba"]
 [ext_resource type="Texture2D" uid="uid://b54qo6fv7msy1" path="res://Textures/atlas.png" id="4_jjvhh"]
-[ext_resource type="Script" uid="uid://cfsqjcuhnb0j5" path="res://Scenes/label.gd" id="5_kry3j"]
+[ext_resource type="Script" uid="uid://cfsqjcuhnb0j5" path="res://Scripts/label.gd" id="5_kry3j"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_jjvhh"]
 bg_color = Color(0.7044434, 0.59381413, 5.7756904e-07, 1)
