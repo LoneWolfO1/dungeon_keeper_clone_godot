@@ -9,7 +9,6 @@ var astar := AStarGrid2D.new()
 var noise := FastNoiseLite.new()
 var jobs: Dictionary = {}
 
-
 @export var rock: TileType
 @export var dug_floor: TileType
 @export var gold: TileType
@@ -46,6 +45,10 @@ func has_walkable_neighbor(cell: Vector2i) -> bool:
 			return true
 	return false 
 
+func is_wall(cell:Vector2i) -> bool:
+	if !is_inside(cell) and !grid[cell.x][cell.y].type.walkable : return true 
+	else : return false
+
 # ==================== Start ====================
 
 
@@ -54,6 +57,7 @@ func _ready() -> void:
 	generate_terrain()
 	build_astar()
 	draw_grid()
+	print(cell_mask(Vector2i(0, 0)))
 
 
 
@@ -111,6 +115,20 @@ func restart():
 
 # ==================== Draw ====================
 
+func cell_mask(cell: Vector2i) -> int:
+	var neighbors = [Vector2i(cell.x,cell.y-1),
+					 Vector2i(cell.x+1,cell.y-1),
+					 Vector2i(cell.x+1,cell.y),
+					 Vector2i(cell.x+1,cell.y+1),
+					 Vector2i(cell.x,cell.y+1),
+					 Vector2i(cell.x-1,cell.y+1),
+					 Vector2i(cell.x-1,cell.y),
+					 Vector2i(cell.x-1,cell.y-1)]
+	var mask := 0
+	for i in neighbors.size():
+		if is_wall(neighbors[i]):
+			mask |= 1 << i
+	return mask
 
 func draw_grid():
 	for x in grid.size():           
