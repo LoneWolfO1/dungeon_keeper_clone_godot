@@ -7,6 +7,7 @@ extends Node2D
 var grid: Array = []
 var astar := AStarGrid2D.new()
 var noise := FastNoiseLite.new()
+var rng := RandomNumberGenerator.new()
 var jobs: Dictionary = {}
 var wall_atlas: Dictionary = {}
 
@@ -14,8 +15,26 @@ var wall_atlas: Dictionary = {}
 @export var dug_floor: TileType
 @export var gold: TileType
 
+@export_group("Map Generation")
+## Higher = more rock, lower = more open space
+@export_range(0, 100) var rock_percent: int = 55
+## Higher = smoother caves
+@export_range(0, 10) var smooth_steps: int = 4
+## How much of the rock that is fully surrounded by walls becomes gold
+@export_range(0, 100) var gold_percent: int = 20
+@export_range(1, 15) var start_room_radius: int = 4
+## 0 = a different map every time
+@export var map_seed: int = 0
+
+@export_group("Fog of War")
+## How many cells each creature reveals around it
+@export_range(1, 20) var reveal_radius: int = 5
+## Only this owner's creatures reveal the map
+@export var fog_owner_id: int = 0
+
 @onready var tile_map: TileMapLayer = $TileMapLayer
 @onready var mark_layer: TileMapLayer = $MarkLayer
+@onready var fog_layer: TileMapLayer = $FogLayer
 
 
 # ================== AUX ==========================
@@ -39,6 +58,26 @@ func get_neighbors(cell: Vector2i) -> Array[Vector2i]:
 			Vector2i(cell.x, cell.y-1),
 			Vector2i(cell.x, cell.y+1)]
 
+# All 8 neighbors, clockwise from up. cell_mask depends on this order.
+func get_all_neighbors(cell: Vector2i) -> Array[Vector2i]:
+	return [Vector2i(cell.x, cell.y-1),
+			Vector2i(cell.x+1, cell.y-1),
+			Vector2i(cell.x+1, cell.y),
+			Vector2i(cell.x+1, cell.y+1),
+			Vector2i(cell.x, cell.y+1),
+			Vector2i(cell.x-1, cell.y+1),
+			Vector2i(cell.x-1, cell.y),
+			Vector2i(cell.x-1, cell.y-1)]
+
+func get_cells_in_circle(center: Vector2i, radius: int) -> Array[Vector2i]:
+	var cells: Array[Vector2i] = []
+	for x in range(center.x - radius, center.x + radius + 1):
+		for y in range(center.y - radius, center.y + radius + 1):
+			var cell := Vector2i(x, y)
+			if is_inside(cell) and center.distance_squared_to(cell) <= radius * radius:
+				cells.append(cell)
+	return cells
+
 func has_walkable_neighbor(cell: Vector2i) -> bool:
 	var neighbors = get_neighbors(cell)
 	for n in neighbors:
@@ -60,6 +99,7 @@ func _ready() -> void:
 	build_astar()
 	build_wall_atlas()
 	draw_grid()
+	reset_fog()
 
 
 
@@ -85,24 +125,76 @@ func is_inside(cell: Vector2i) -> bool:
 
 
 func generate_terrain() -> void:
-	noise.seed = randi()
-	noise.frequency = 0.3
+	if map_seed == 0:
+		rng.randomize()
+	else:
+		rng.seed = map_seed
+	fill_random()
+	for i in smooth_steps:
+		smooth_map()
+	carve_start_room()
+	place_gold()
 	for x in grid.size():
 		for y in grid[x].size():
-			var value = noise.get_noise_2d(x, y)
-			if (value >= 0.05):
-				grid[x][y].type = dug_floor
-				grid[x][y].marked = false
+			var tile = grid[x][y]
+			tile.marked = false
+			tile.explored = false
+			tile.health = tile.type.max_health
+
+# Step 1: every cell is randomly rock or floor
+func fill_random() -> void:
+	for x in grid.size():
+		for y in grid[x].size():
+			if rng.randi_range(0, 99) < rock_percent:
+				grid[x][y].type = rock
 			else:
-				if value <0:
-					grid[x][y].type = rock
-					grid[x][y].marked = false
-				else:
-					grid[x][y].type = gold
-					grid[x][y].marked = false
-			grid[x][y].health = grid[x][y].type.max_health
+				grid[x][y].type = dug_floor
 
+func count_walls(cell: Vector2i) -> int:
+	var walls := 0
+	for n in get_all_neighbors(cell):
+		if is_wall(n):
+			walls += 1
+	return walls
 
+# Step 2: each cell copies the majority of its neighbors, which turns noise into caves.
+# The new types are saved first, so every cell counts the old map and not a half-changed one.
+func smooth_map() -> void:
+	var new_types: Dictionary = {}
+	for x in grid.size():
+		for y in grid[x].size():
+			var cell := Vector2i(x, y)
+			var walls := count_walls(cell)
+			if walls >= 5:
+				new_types[cell] = rock
+			elif walls <= 3:
+				new_types[cell] = dug_floor
+	for cell in new_types:
+		grid[cell.x][cell.y].type = new_types[cell]
+
+func get_start_cell() -> Vector2i:
+	return Vector2i(grid.size() / 2, grid[0].size() / 2)
+
+func carve_start_room() -> void:
+	for cell in get_cells_in_circle(get_start_cell(), start_room_radius):
+		grid[cell.x][cell.y].type = dug_floor
+
+# Step 3: gold only goes where all 8 neighbors are walls (mask 255).
+# The cells with the highest noise win, and they sit close together, so they form veins.
+func place_gold() -> void:
+	noise.seed = rng.randi()
+	noise.frequency = 0.15
+	var candidates: Array[Vector2i] = []
+	for x in grid.size():
+		for y in grid[x].size():
+			var cell := Vector2i(x, y)
+			if is_wall(cell) and cell_mask(cell) == 255:
+				candidates.append(cell)
+	candidates.sort_custom(func(a, b): return noise.get_noise_2dv(a) > noise.get_noise_2dv(b))
+	var amount := int(candidates.size() * gold_percent / 100.0)
+	for i in amount:
+		var cell := candidates[i]
+		grid[cell.x][cell.y].type = gold
 
 
 func restart():
@@ -110,6 +202,7 @@ func restart():
 	mark_layer.clear()
 	build_astar()
 	draw_grid()
+	reset_fog()
 	jobs.clear()
 	for imp in get_tree().get_nodes_in_group("creatures"):
 		imp.queue_free()
@@ -118,14 +211,7 @@ func restart():
 # ==================== Draw ====================
 
 func cell_mask(cell: Vector2i) -> int:
-	var neighbors = [Vector2i(cell.x,cell.y-1),
-					 Vector2i(cell.x+1,cell.y-1),
-					 Vector2i(cell.x+1,cell.y),
-					 Vector2i(cell.x+1,cell.y+1),
-					 Vector2i(cell.x,cell.y+1),
-					 Vector2i(cell.x-1,cell.y+1),
-					 Vector2i(cell.x-1,cell.y),
-					 Vector2i(cell.x-1,cell.y-1)]
+	var neighbors := get_all_neighbors(cell)
 	var mask := 0
 	for i in neighbors.size():
 		if is_wall(neighbors[i]):
@@ -180,6 +266,27 @@ func update_selected_mark(x: int, y :int):
 		mark_layer.erase_cell(Vector2i(x,y))
 
 
+# ==================== Fog of War ====================
+
+
+func reset_fog() -> void:
+	for x in grid.size():
+		for y in grid[x].size():
+			fog_layer.set_cell(Vector2i(x, y), 0, Vector2i(0, 0))
+	reveal_around(get_start_cell(), start_room_radius + 2)
+
+func reveal_around(center: Vector2i, radius: int) -> void:
+	for cell in get_cells_in_circle(center, radius):
+		var tile = grid[cell.x][cell.y]
+		if not tile.explored:
+			tile.explored = true
+			fog_layer.erase_cell(cell)
+
+func on_creature_cell_changed(creature: Creature) -> void:
+	if creature.owner_id == fog_owner_id:
+		reveal_around(creature.current_cell, reveal_radius)
+
+
 # ==================== ASTAR ====================
 
 
@@ -198,7 +305,7 @@ func build_astar() -> void:
 func cell_select(cell: Vector2i) -> void:
 	if (is_inside(cell)):
 		var tile = grid[cell.x][cell.y] 
-		if (tile.type.diggable and not tile.marked):
+		if (tile.type.diggable and tile.explored and not tile.marked):
 			tile.marked = true
 			update_selected_mark(cell.x,cell.y)
 			var job := Job.new()
@@ -278,6 +385,8 @@ func spawn_creature(pos: Vector2,creature_scene: PackedScene,owner_id: int) -> v
 	var cell = conv_to_map(pos)
 	if is_inside(cell):
 		var tile = grid[cell.x][cell.y]
+		if owner_id == fog_owner_id and not tile.explored:
+			return
 		if tile.type.walkable:
 			var creature = creature_scene.instantiate()
 			creature.position = pos
@@ -285,6 +394,7 @@ func spawn_creature(pos: Vector2,creature_scene: PackedScene,owner_id: int) -> v
 			creature.world = self
 			add_child(creature)
 			creature.hit.connect(on_creature_hit)
+			creature.cell_changed.connect(on_creature_cell_changed)
 			creature.add_to_group("creatures")
 			give_work(creature)
 
