@@ -8,6 +8,7 @@ var grid: Array = []
 var astar := AStarGrid2D.new()
 var noise := FastNoiseLite.new()
 var jobs: Dictionary = {}
+var wall_atlas: Dictionary = {}
 
 @export var rock: TileType
 @export var dug_floor: TileType
@@ -45,9 +46,10 @@ func has_walkable_neighbor(cell: Vector2i) -> bool:
 			return true
 	return false 
 
-func is_wall(cell:Vector2i) -> bool:
-	if !is_inside(cell) and !grid[cell.x][cell.y].type.walkable : return true 
-	else : return false
+func is_wall(cell: Vector2i) -> bool:
+	if not is_inside(cell):
+		return true
+	return not grid[cell.x][cell.y].type.walkable
 
 # ==================== Start ====================
 
@@ -56,8 +58,8 @@ func _ready() -> void:
 	build_grid(100,100,rock)
 	generate_terrain()
 	build_astar()
+	build_wall_atlas()
 	draw_grid()
-	print(cell_mask(Vector2i(0, 0)))
 
 
 
@@ -130,16 +132,44 @@ func cell_mask(cell: Vector2i) -> int:
 			mask |= 1 << i
 	return mask
 
-func draw_grid():
-	for x in grid.size():           
-		for y in grid[x].size():    
-			var tile = grid[x][y]
-			if (tile.type == rock):
-				tile_map.set_cell(Vector2i(x, y), 0, Vector2i(1,0))
-			if (tile.type == dug_floor):
-				tile_map.set_cell(Vector2i(x, y), 0, Vector2i(0,0))
-			if (tile.type == gold):
-				tile_map.set_cell(Vector2i(x, y), 0, Vector2i(0,1))
+func clean_mask(mask: int) -> int:
+	for i in [1, 3, 5, 7]:
+		var diagonal = 1 << i
+		var side_a = 1 << (i - 1)
+		var side_b = 1 << ((i + 1) % 8)
+		var has_both_sides = (mask & side_a) != 0 and (mask & side_b) != 0
+		if (mask & diagonal) != 0 and not has_both_sides:
+			mask -= diagonal
+	return mask
+
+func build_wall_atlas() -> void:
+	var n := 0
+	for mask in range(256):
+		if clean_mask(mask) == mask:
+			wall_atlas[mask] = Vector2i(n % 8, n / 8)
+			n += 1
+
+
+func draw_grid() -> void:
+	for x in grid.size():
+		for y in grid[x].size():
+			draw_cell(Vector2i(x, y))
+
+func redraw_around(cell: Vector2i) -> void:
+	for x in range(cell.x - 1, cell.x + 2):
+		for y in range(cell.y - 1, cell.y + 2):
+			if is_inside(Vector2i(x, y)):
+				draw_cell(Vector2i(x, y))
+
+func draw_cell(cell: Vector2i) -> void:
+	var tile = grid[cell.x][cell.y]
+	if tile.type == dug_floor:
+		tile_map.set_cell(cell, 0, Vector2i(0, 0))
+	elif tile.type == gold:
+		tile_map.set_cell(cell, 0, Vector2i(0, 1))
+	elif tile.type == rock:
+		var mask := clean_mask(cell_mask(cell))
+		tile_map.set_cell(cell, 1, wall_atlas[mask])
 
 
 func update_selected_mark(x: int, y :int):
@@ -302,7 +332,7 @@ func on_creature_hit(creature: Creature):
 		tile.type = dug_floor
 		tile.marked = false
 		update_selected_mark(cell.x,cell.y)
-		tile_map.set_cell(cell, 0, Vector2i(0, 0))
+		redraw_around(cell)
 		astar.set_point_solid(cell,false)
 		jobs.erase(cell)
 		release_workers(job)
