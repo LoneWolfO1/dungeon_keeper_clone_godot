@@ -6,6 +6,7 @@
 [ext_resource type="Texture2D" uid="uid://cfeni4dg45dx1" path="res://Textures/atlas.png" id="4_8j60k"]
 [ext_resource type="Resource" uid="uid://cwkousy4f5e1l" path="res://Resources/gold.tres" id="4_fo5ed"]
 [ext_resource type="Texture2D" uid="uid://ca3gwrbx0fvq6" path="res://Textures/walls_template.png" id="6_5ukr8"]
+[ext_resource type="Texture2D" uid="uid://dxspl5bnh75wu" path="res://Textures/fog.png" id="7_fog01"]
 
 [sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_fo5ed"]
 texture = ExtResource("4_8j60k")
@@ -133,6 +134,15 @@ texture_region_size = Vector2i(32, 32)
 tile_size = Vector2i(32, 32)
 sources/0 = SubResource("TileSetAtlasSource_5ukr8")
 
+[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_fog01"]
+texture = ExtResource("7_fog01")
+texture_region_size = Vector2i(32, 32)
+0:0/0 = 0
+
+[sub_resource type="TileSet" id="TileSet_fog01"]
+tile_size = Vector2i(32, 32)
+sources/0 = SubResource("TileSetAtlasSource_fog01")
+
 [node name="World" type="Node2D" unique_id=1621467651]
 script = ExtResource("1_5a7ea")
 rock = ExtResource("2_8j60k")
@@ -144,3 +154,7 @@ tile_set = SubResource("TileSet_x80ey")
 
 [node name="MarkLayer" type="TileMapLayer" parent="." unique_id=645896994]
 tile_set = SubResource("TileSet_uohhj")
+
+[node name="FogLayer" type="TileMapLayer" parent="."]
+z_index = 10
+tile_set = SubResource("TileSet_fog01")

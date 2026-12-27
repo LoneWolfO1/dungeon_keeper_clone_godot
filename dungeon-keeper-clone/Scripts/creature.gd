@@ -3,6 +3,7 @@ extends CharacterBody2D
 
 signal arrived(creature)
 signal hit(creature)  
+signal cell_changed(creature)
 
 enum State{IDLE,WALKING,DIGGING,CHASE,ATTACK}
 
@@ -17,6 +18,7 @@ var  attack_timer: float
 var  owner_id: int = 0
 var  facing: Vector2 = Vector2.RIGHT.rotated(randf() * TAU)
 var  world: World 
+var  current_cell: Vector2i = Vector2i(-1, -1)
 var knockback: Vector2
 var look_timer: float
 var tween
@@ -48,6 +50,13 @@ func _ready() -> void:
 	dig_timer = type.dig_interval
 	attack_timer = type.attack_interval
 	look_timer = type.look_interval
+
+# Tells the world only when the creature enters a new cell, not every frame
+func update_cell() -> void:
+	var cell := world.conv_to_map(position)
+	if cell != current_cell:
+		current_cell = cell
+		cell_changed.emit(self)
 
 func is_idle() -> bool:
 	return state == State.IDLE
@@ -178,4 +187,5 @@ func _physics_process(delta: float) -> void:
 					var push := position.direction_to(enemy.position) * type.knockback_strength
 					enemy.take_damage(type.attack_damage,push)
 	move_and_slide()
+	update_cell()
 	queue_redraw()
